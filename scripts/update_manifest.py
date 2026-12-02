@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Add a released VOE Downloader package to a Jellyfin plugin manifest."""
+
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+
+
+PLUGIN = {
+    "guid": "d604b54d-6b83-4e95-a6b8-b2cc4a8b183a",
+    "name": "VOE Downloader",
+    "description": "Download videos from VOE sources into your Jellyfin library.",
+    "overview": "Add VOE URLs to a download queue and save their videos on the Jellyfin server.",
+    "owner": "XmlmXmlmX",
+    "category": "General",
+    "targetAbi": "10.11.0.0",
+}
+
+
+def fail(message: str) -> None:
+    print(message, file=sys.stderr)
+    raise SystemExit(1)
+
+
+def normalize_version(tag: str) -> str:
+    version = tag[1:] if tag.lower().startswith("v") else tag
+    if re.fullmatch(r"\d+(?:\.\d+){2}", version):
+        version += ".0"
+    if not re.fullmatch(r"\d+(?:\.\d+){3}", version):
+        fail(f"Release tag {tag!r} is not a three- or four-part numeric version.")
+    return version
+
+
+def package_checksum(package: Path) -> str:
+    digest = hashlib.md5(usedforsecurity=False)
+    with package.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def update_manifest(manifest_path: Path, release_path: Path, package_path: Path) -> None:
+    release = json.loads(release_path.read_text(encoding="utf-8"))
+    package_name = package_path.name
+    release_assets = {
+        asset["name"]: asset for asset in release.get("assets", [])
+    }
+    asset = release_assets.get(package_name)
+    if asset is None:
+        fail(f"Release asset {package_name!r} is not present in the release metadata.")
+    source_url = asset.get("browserDownloadUrl") or asset.get("browser_download_url")
+    if not source_url:
+        fail(f"Release asset {package_name!r} has no browser download URL.")
+
+    version = normalize_version(release["tagName"])
+    release_body = (release.get("body") or "").strip()
+    timestamp = release.get("publishedAt")
+    if not timestamp:
+        fail("The release has no publishedAt timestamp.")
+
+    version_entry = {
+        "version": version,
+        "changelog": release_body or f"Release {version}.",
+        "targetAbi": PLUGIN["targetAbi"],
+        "sourceUrl": source_url,
+        "checksum": package_checksum(package_path),
+        "timestamp": timestamp,
+    }
+
+    if manifest_path.exists():
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    else:
+        manifest = []
+    if not isinstance(manifest, list):
+        fail("The manifest root must be a JSON array.")
+
+    plugin_entry = next(
+        (
+            entry
+            for entry in manifest
+            if isinstance(entry, dict)
+            and entry.get("guid", "").lower() == PLUGIN["guid"]
+        ),
+        None,
+    )
+    if plugin_entry is None:
+        plugin_entry = {**PLUGIN, "versions": []}
+        manifest.append(plugin_entry)
+    else:
+        plugin_entry.update(PLUGIN)
+        if not isinstance(plugin_entry.get("versions"), list):
+            fail("The VOE Downloader manifest entry has an invalid versions list.")
+
+    versions = [
+        item
+        for item in plugin_entry["versions"]
+        if item.get("version") != version
+    ]
+    versions.append(version_entry)
+    versions.sort(key=lambda item: item.get("timestamp", ""), reverse=True)
+    plugin_entry["versions"] = versions
+
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 4:
+        fail("Usage: update_manifest.py MANIFEST RELEASE_JSON ZIP_PACKAGE")
+    update_manifest(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]))

@@ -2,6 +2,19 @@
 
 Awesome! This guide is for you. Jellyfin plugins are written using the dotnet standard framework. What that means is you can write them in any language that implements the CLI or the DLI and can compile to net8.0. The examples on this page are in C# because that is what most of Jellyfin is written in, but F#, Visual Basic, and IronPython should all be compatible once compiled.
 
+## VOE Downloader manifest publishing
+
+Publishing a GitHub release updates `manifest.json` in the
+[jellyfin-plugin-manifest repository](https://github.com/XmlmXmlmX/jellyfin-plugin-manifest)
+with the release package URL, checksum, version, and changelog.
+
+To enable the update, add a repository Actions secret named
+`MANIFEST_REPO_TOKEN` to this plugin repository. Use a fine-grained personal
+access token with **Contents: Read and write** permission for
+`XmlmXmlmX/jellyfin-plugin-manifest`. The manifest URL to add in Jellyfin is:
+
+`https://raw.githubusercontent.com/XmlmXmlmX/jellyfin-plugin-manifest/main/manifest.json`
+
 ## 0. Things you need to get started
 
 - [Dotnet SDK 9.0](https://dotnet.microsoft.com/en-us/download/dotnet)

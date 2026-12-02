@@ -1,16 +1,16 @@
 ---
-name: "Template"
-guid: "eb5d7894-8eef-4b36-aa6f-5d124e828ce1"
+name: "VOE Downloader"
+guid: "d604b54d-6b83-4e95-a6b8-b2cc4a8b183a"
 version: "1.0.0.0"
 targetAbi: "10.11.0.0"
 framework: "net9.0"
-overview: "Short description about your plugin"
+overview: "Download videos from VOE sources into your Jellyfin library."
 description: >
-  This is a longer description that can span more than one
-  line and include details about your plugin.
+  Add VOE URLs to a download queue and save their videos on the Jellyfin server.
 category: "General"
-owner: "jellyfin"
+owner: "XmlmXmlmX"
 artifacts:
-- "Jellyfin.Plugin.Template.dll"
+- "Jellyfin.Plugin.VoeDl.dll"
+- "AngleSharp.dll"
 changelog: >
-  changelog
+  Initial release.

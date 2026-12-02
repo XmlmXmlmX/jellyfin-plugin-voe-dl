@@ -12,7 +12,73 @@ jobs:
     with:
       version: ${{ github.event.release.tag_name }}
       is-unstable: ${{ github.event.release.prerelease }}
+      dotnet-version: "9.0.x"
+      dotnet-target: "net9.0"
     secrets:
       deploy-host: ${{ secrets.DEPLOY_HOST }}
       deploy-user: ${{ secrets.DEPLOY_USER }}
       deploy-key: ${{ secrets.DEPLOY_KEY }}
+
+  update-manifest:
+    needs: call
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: plugin-manifest-update
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Check out plugin repository
+        uses: actions/checkout@v4
+
+      - name: Verify manifest repository token
+        env:
+          MANIFEST_REPO_TOKEN: ${{ secrets.MANIFEST_REPO_TOKEN }}
+        run: |
+          if [ -z "$MANIFEST_REPO_TOKEN" ]; then
+            echo "::error::Set the MANIFEST_REPO_TOKEN Actions secret with write access to XmlmXmlmX/jellyfin-plugin-manifest."
+            exit 1
+          fi
+
+      - name: Check out manifest repository
+        uses: actions/checkout@v4
+        with:
+          repository: XmlmXmlmX/jellyfin-plugin-manifest
+          ref: main
+          path: manifest-repo
+          token: ${{ secrets.MANIFEST_REPO_TOKEN }}
+
+      - name: Download release package and update manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/plugin-assets"
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json tagName,body,publishedAt,assets > "$RUNNER_TEMP/release.json"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern '*.zip' --dir "$RUNNER_TEMP/plugin-assets"
+          shopt -s nullglob
+          packages=("$RUNNER_TEMP/plugin-assets/"*.zip)
+          if [ "${#packages[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one ZIP release asset, found ${#packages[@]}."
+            exit 1
+          fi
+          python3 scripts/update_manifest.py \
+            manifest-repo/manifest.json \
+            "$RUNNER_TEMP/release.json" \
+            "${packages[0]}"
+
+      - name: Commit manifest update
+        working-directory: manifest-repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.json
+          if git diff --cached --quiet; then
+            echo "Manifest already contains this release."
+          else
+            git commit -m "Update VOE Downloader manifest"
+            git push origin main
+          fi
