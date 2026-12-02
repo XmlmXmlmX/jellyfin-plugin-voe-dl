@@ -1,5 +1,9 @@
 # VOE Downloader for Jellyfin
 
+---
+
+![VOE Downloader logo for the Jellyfin plugin](/assets/voe-downloader-gallery.svg)
+
 VOE Downloader is a Jellyfin server plugin intended to let administrators submit VOE video URLs from the Jellyfin dashboard and save the resulting videos on the server.
 
 The plugin is VOE-only. It does not provide YouTube or MediathekViewWeb downloads.
