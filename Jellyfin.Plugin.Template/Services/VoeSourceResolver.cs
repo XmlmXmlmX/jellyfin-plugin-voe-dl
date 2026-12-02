@@ -46,7 +46,7 @@ public sealed class VoeSourceResolver
         if (!Uri.TryCreate(inputUrl, UriKind.Absolute, out var inputUri) ||
             (inputUri.Scheme != Uri.UriSchemeHttps && inputUri.Scheme != Uri.UriSchemeHttp))
         {
-            throw new InvalidOperationException("Bitte eine gültige HTTP- oder HTTPS-URL angeben.");
+            throw new InvalidOperationException("Enter a valid HTTP or HTTPS URL.");
         }
 
         if (TryGetMediaType(inputUri, out var directType))
@@ -58,7 +58,7 @@ public sealed class VoeSourceResolver
 
         if (!IsVoeHost(inputUri.Host))
         {
-            throw new InvalidOperationException("Es werden ausschließlich VOE-Seiten und direkte Video-URLs unterstützt.");
+            throw new InvalidOperationException("Only VOE pages and direct video URLs are supported.");
         }
 
         return await ResolvePageAsync(inputUri, cancellationToken).ConfigureAwait(false);
@@ -76,7 +76,7 @@ public sealed class VoeSourceResolver
 
         if (response.Content.Headers.ContentLength is > 8_388_608)
         {
-            throw new InvalidOperationException("Die VOE-Seite ist unerwartet groß und wurde abgebrochen.");
+            throw new InvalidOperationException("The VOE page exceeds the allowed size limit.");
         }
 
         var pageHtml = await ReadLimitedAsync(response.Content, 8_388_608, cancellationToken).ConfigureAwait(false);
@@ -84,7 +84,7 @@ public sealed class VoeSourceResolver
 
         using var context = BrowsingContext.New(AngleSharp.Configuration.Default);
         var document = await context.OpenAsync(requestContext => requestContext.Content(pageHtml), cancellationToken).ConfigureAwait(false) as IHtmlDocument
-            ?? throw new InvalidOperationException("Die VOE-Seite konnte nicht gelesen werden.");
+            ?? throw new InvalidOperationException("Could not read the VOE page.");
         var title = GetTitle(document, finalUri);
 
         var source = ExtractFromSources(pageHtml);
@@ -146,7 +146,7 @@ public sealed class VoeSourceResolver
             }
         }
 
-        throw new InvalidOperationException("Auf der VOE-Seite wurde keine unterstützte Videoquelle gefunden.");
+        throw new InvalidOperationException("No supported video source was found on the VOE page.");
     }
 
     private static async Task<string> ReadLimitedAsync(HttpContent content, int maximumBytes, CancellationToken cancellationToken)
@@ -161,7 +161,7 @@ public sealed class VoeSourceResolver
             {
                 if (output.Length + read > maximumBytes)
                 {
-                    throw new InvalidOperationException("Die VOE-Seite ist unerwartet groß und wurde abgebrochen.");
+                    throw new InvalidOperationException("The VOE page exceeds the allowed size limit.");
                 }
 
                 await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
@@ -547,7 +547,7 @@ public sealed class VoeSourceResolver
             string.IsNullOrWhiteSpace(uri.Host) ||
             uri.IsLoopback)
         {
-            throw new InvalidOperationException("Die aufgelöste Video-URL ist ungültig oder nicht erlaubt.");
+            throw new InvalidOperationException("The resolved video URL is invalid or not allowed.");
         }
     }
 }

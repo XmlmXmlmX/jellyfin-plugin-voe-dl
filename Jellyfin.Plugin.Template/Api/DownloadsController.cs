@@ -46,7 +46,7 @@ public sealed class DownloadsController : ControllerBase
     {
         if (request is null || string.IsNullOrWhiteSpace(request.Url))
         {
-            return BadRequest(new { message = "Eine VOE-URL ist erforderlich." });
+            return BadRequest(new { message = "A VOE URL is required." });
         }
 
         try

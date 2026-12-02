@@ -105,7 +105,7 @@ public sealed class DownloadJob : IDisposable
         }
 
         Status = "Cancelled";
-        Message = "Download abgebrochen.";
+        Message = "Download cancelled.";
         _cancellation.Cancel();
         return true;
     }
@@ -117,7 +117,7 @@ public sealed class DownloadJob : IDisposable
     {
         Status = "Completed";
         ProgressPercent = 100;
-        Message = "Download abgeschlossen.";
+        Message = "Download completed.";
     }
 
     /// <summary>

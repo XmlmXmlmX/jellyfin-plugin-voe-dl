@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
     <meta charset="utf-8">
     <title>VOE Downloader</title>
@@ -9,43 +9,43 @@
         <div data-role="content">
             <div class="content-primary">
                 <h1>VOE Downloader</h1>
-                <p>VOE-Links als Video-Dateien auf dem Jellyfin-Server speichern. Downloads werden serverseitig ausgeführt.</p>
+                <p>Submit VOE URLs to the server-side download queue. Download processing is not currently enabled.</p>
                 <form id="VoeDlConfigForm">
                     <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="DownloadPath">Download-Verzeichnis</label>
+                        <label class="inputLabel inputLabelUnfocused" for="DownloadPath">Download directory</label>
                         <input id="DownloadPath" name="DownloadPath" type="text" is="emby-input" />
-                        <div class="fieldDescription">Absoluter Pfad auf dem Jellyfin-Server, idealerweise ein Ordner einer Medienbibliothek. Leer lassen verwendet den Plugin-Datenordner.</div>
+                        <div class="fieldDescription">Absolute path on the Jellyfin server, ideally a media library folder. Leave blank to use the plugin data directory.</div>
                     </div>
                     <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="FfmpegPath">FFmpeg-Pfad</label>
+                        <label class="inputLabel inputLabelUnfocused" for="FfmpegPath">FFmpeg path</label>
                         <input id="FfmpegPath" name="FfmpegPath" type="text" is="emby-input" />
-                        <div class="fieldDescription">Programmname oder absoluter Pfad. Wird zum Zusammenführen von HLS-Streams verwendet.</div>
+                        <div class="fieldDescription">Executable name or absolute path. Used to combine HLS streams.</div>
                     </div>
                     <div>
                         <button is="emby-button" type="submit" class="raised button-submit block emby-button">
-                            <span>Einstellungen speichern</span>
+                            <span>Save settings</span>
                         </button>
                     </div>
                 </form>
 
-                <h2>Download starten</h2>
+                <h2>Queue a download</h2>
                 <form id="VoeDlDownloadForm">
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="VoeUrl">VOE-URL</label>
                         <input id="VoeUrl" name="VoeUrl" type="url" is="emby-input" required placeholder="https://voe.sx/..." />
                     </div>
                     <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="VoeTitle">Dateiname (optional)</label>
+                        <label class="inputLabel inputLabelUnfocused" for="VoeTitle">File name (optional)</label>
                         <input id="VoeTitle" name="VoeTitle" type="text" is="emby-input" />
                     </div>
-                    <button is="emby-button" type="submit" class="raised button-submit emby-button"><span>Download starten</span></button>
+                    <button is="emby-button" type="submit" class="raised button-submit emby-button"><span>Add to queue</span></button>
                 </form>
 
                 <h2>Downloads</h2>
                 <div id="VoeDlMessage" role="status"></div>
                 <div id="VoeDlJobs"></div>
-                <button id="VoeDlRefresh" is="emby-button" type="button" class="emby-button"><span>Aktualisieren</span></button>
-                <button id="VoeDlClear" is="emby-button" type="button" class="emby-button"><span>Abgeschlossene entfernen</span></button>
+                <button id="VoeDlRefresh" is="emby-button" type="button" class="emby-button"><span>Refresh</span></button>
+                <button id="VoeDlClear" is="emby-button" type="button" class="emby-button"><span>Clear finished jobs</span></button>
             </div>
         </div>
         <script type="text/javascript">
@@ -67,7 +67,7 @@
                 var target = document.querySelector('#VoeDlJobs');
                 target.innerHTML = '';
                 if (!jobs.length) {
-                    target.textContent = 'Noch keine Downloads.';
+                    target.textContent = 'No downloads yet.';
                     return;
                 }
 
@@ -87,7 +87,7 @@
                         var cancel = document.createElement('button');
                         cancel.type = 'button';
                         cancel.className = 'emby-button';
-                        cancel.textContent = 'Abbrechen';
+                        cancel.textContent = 'Cancel';
                         cancel.addEventListener('click', function () {
                             voeDlApi(VoeDlConfig.apiRoot + '/' + encodeURIComponent(job.id), 'DELETE')
                                 .then(loadVoeDlJobs)
@@ -145,7 +145,7 @@
                     .then(function () {
                         document.querySelector('#VoeUrl').value = '';
                         document.querySelector('#VoeTitle').value = '';
-                        document.querySelector('#VoeDlMessage').textContent = 'Download wurde zur Warteschlange hinzugefügt.';
+                        document.querySelector('#VoeDlMessage').textContent = 'Download added to the queue.';
                         return loadVoeDlJobs();
                     })
                     .catch(showVoeDlError);

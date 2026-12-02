@@ -103,7 +103,7 @@ public sealed class DownloadQueueService : IDisposable
     {
         if (!_jobs.TryGetValue(id, out var job))
         {
-            throw new InvalidOperationException("Der Download wurde nicht gefunden.");
+            throw new InvalidOperationException("Download not found.");
         }
 
         using var requestCancellation = requestCancellationToken.Register(() => job.Cancel());
@@ -142,7 +142,7 @@ public sealed class DownloadQueueService : IDisposable
 
     private async Task ProcessJobAsync(DownloadJob job)
     {
-        job.SetMessage("VOE-Quelle wird aufgelöst.");
+        job.SetMessage("Resolving VOE source.");
         var source = await _resolver.ResolveAsync(job.Url, job.CancellationToken).ConfigureAwait(false);
         var title = string.IsNullOrWhiteSpace(job.TitleOverride) ? source.Title : job.TitleOverride.Trim();
         var downloadDirectory = GetDownloadDirectory();
@@ -152,7 +152,7 @@ public sealed class DownloadQueueService : IDisposable
         var outputPath = GetUniquePath(downloadDirectory, SanitizeFilename(title), extension);
         var temporaryPath = Path.Combine(downloadDirectory, "." + Guid.NewGuid().ToString("N") + ".partial" + extension);
         job.SetTitle(Path.GetFileNameWithoutExtension(outputPath));
-        job.SetMessage("Video wird heruntergeladen.");
+        job.SetMessage("Downloading video.");
 
         try
         {
@@ -184,7 +184,7 @@ public sealed class DownloadQueueService : IDisposable
         {
             if (!Path.IsPathFullyQualified(configuredPath))
             {
-                throw new InvalidOperationException("Das Download-Verzeichnis muss ein absoluter Pfad sein.");
+                throw new InvalidOperationException("The download directory must be an absolute path.");
             }
 
             return Path.GetFullPath(configuredPath);
@@ -193,7 +193,7 @@ public sealed class DownloadQueueService : IDisposable
         var pluginDataPath = Plugin.Instance?.DataFolderPath;
         if (string.IsNullOrWhiteSpace(pluginDataPath))
         {
-            throw new InvalidOperationException("Der Plugin-Datenordner ist nicht verfügbar.");
+            throw new InvalidOperationException("The plugin data directory is unavailable.");
         }
 
         return Path.Combine(pluginDataPath, "downloads");
@@ -225,12 +225,12 @@ public sealed class DownloadQueueService : IDisposable
                     job.SetProgress(totalBytes is > 0 ? (double)downloadedBytes / totalBytes.Value * 100 : null);
                     job.SetMessage(totalBytes is > 0
                         ? $"{downloadedBytes / 1_048_576d:F1} / {totalBytes.Value / 1_048_576d:F1} MB"
-                        : $"{downloadedBytes / 1_048_576d:F1} MB heruntergeladen");
+                        : $"{downloadedBytes / 1_048_576d:F1} MB downloaded");
                 }
 
                 if (downloadedBytes == 0)
                 {
-                    throw new InvalidOperationException("Die Videoquelle hat eine leere Datei zurückgegeben.");
+                    throw new InvalidOperationException("The video source returned an empty file.");
                 }
             }
         }
@@ -265,7 +265,7 @@ public sealed class DownloadQueueService : IDisposable
         using var process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
         if (!process.Start())
         {
-            throw new InvalidOperationException("FFmpeg konnte nicht gestartet werden.");
+            throw new InvalidOperationException("FFmpeg could not be started.");
         }
 
         using var cancellationRegistration = job.CancellationToken.Register(() =>
@@ -282,7 +282,7 @@ public sealed class DownloadQueueService : IDisposable
         await Task.WhenAll(outputTask, errorTask).ConfigureAwait(false);
         if (process.ExitCode != 0)
         {
-            throw new InvalidOperationException($"FFmpeg wurde mit Exitcode {process.ExitCode} beendet. Prüfe den FFmpeg-Pfad und die Server-Logs.");
+            throw new InvalidOperationException($"FFmpeg exited with code {process.ExitCode}. Check the FFmpeg path and server logs.");
         }
     }
 
