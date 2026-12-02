@@ -120,7 +120,8 @@ jobs:
           python3 scripts/update_manifest.py \
             manifest-repo/manifest.json \
             "$RUNNER_TEMP/release.json" \
-            "${packages[0]}"
+            "${packages[0]}" \
+            "$GITHUB_REPOSITORY"
 
       - name: Commit manifest update
         working-directory: manifest-repo
