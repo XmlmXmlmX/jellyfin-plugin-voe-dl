@@ -61,12 +61,21 @@ The release package includes `Jellyfin.Plugin.VoeDl.dll` and its `AngleSharp.dll
 
 ## Releases and versioning
 
-Publish a GitHub release to build and upload the plugin package and update the manifest. Release tags must use either:
+Push a version tag to automatically build the plugin, create and publish a GitHub release with the package and checksums, and update the plugin manifest. Tags must use either:
 
 - `vMAJOR.MINOR.PATCH`, for example `v1.2.3` (normalized to `1.2.3.0`), or
 - a four-part numeric version, for example `1.2.3.4`.
 
-The normalized release version is used for the package and assembly version and is written to the manifest.
+For example:
+
+```shell
+git tag v1.2.3
+git push origin v1.2.3
+```
+
+Release notes are generated from commit messages since the previous version tag. Conventional Commit types are grouped into Features (`feat`), Bug Fixes (`fix`), Performance (`perf`), Documentation (`docs`), and Other Changes. Breaking changes (`!` or a `BREAKING CHANGE` footer) get their own section.
+
+The normalized release version is used for the package and assembly version and is written to the manifest. The release workflow requires a `MANIFEST_REPO_TOKEN` Actions secret with **Contents: Read and write** access to `XmlmXmlmX/jellyfin-plugin-manifest`.
 
 ## License
 
