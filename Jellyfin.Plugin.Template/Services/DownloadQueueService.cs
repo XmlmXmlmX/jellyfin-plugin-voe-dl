@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.VoeDl.Configuration;
 using Jellyfin.Plugin.VoeDl.Models;
+using MediaBrowser.Controller.MediaEncoding;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.VoeDl.Services;
@@ -24,6 +25,7 @@ public sealed class DownloadQueueService : IDisposable
     private readonly SemaphoreSlim _downloadSlot = new(1, 1);
     private readonly VoeSourceResolver _resolver;
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IMediaEncoder _mediaEncoder;
     private readonly ILogger<DownloadQueueService> _logger;
 
     /// <summary>
@@ -31,14 +33,17 @@ public sealed class DownloadQueueService : IDisposable
     /// </summary>
     /// <param name="resolver">The VOE source resolver.</param>
     /// <param name="httpClientFactory">The HTTP client factory.</param>
+    /// <param name="mediaEncoder">Jellyfin's media encoder and configured FFmpeg path.</param>
     /// <param name="logger">The logger.</param>
     public DownloadQueueService(
         VoeSourceResolver resolver,
         IHttpClientFactory httpClientFactory,
+        IMediaEncoder mediaEncoder,
         ILogger<DownloadQueueService> logger)
     {
         _resolver = resolver;
         _httpClientFactory = httpClientFactory;
+        _mediaEncoder = mediaEncoder;
         _logger = logger;
     }
 
@@ -238,15 +243,9 @@ public sealed class DownloadQueueService : IDisposable
 
     private async Task DownloadHlsAsync(ResolvedVoeSource source, string destinationPath, DownloadJob job)
     {
-        var ffmpegPath = Plugin.Instance?.Configuration.FfmpegPath;
-        if (string.IsNullOrWhiteSpace(ffmpegPath))
-        {
-            ffmpegPath = "ffmpeg";
-        }
-
         var startInfo = new ProcessStartInfo
         {
-            FileName = ffmpegPath,
+            FileName = GetFfmpegPath(),
             UseShellExecute = false,
             RedirectStandardError = true,
             RedirectStandardOutput = true,
@@ -284,6 +283,20 @@ public sealed class DownloadQueueService : IDisposable
         {
             throw new InvalidOperationException($"FFmpeg exited with code {process.ExitCode}. Check the FFmpeg path and server logs.");
         }
+    }
+
+    private string GetFfmpegPath()
+    {
+        var configuredPath = Plugin.Instance?.Configuration.FfmpegPath?.Trim();
+        if (!string.IsNullOrWhiteSpace(configuredPath)
+            && !string.Equals(configuredPath, "ffmpeg", StringComparison.OrdinalIgnoreCase))
+        {
+            return configuredPath;
+        }
+
+        return string.IsNullOrWhiteSpace(_mediaEncoder.EncoderPath)
+            ? "ffmpeg"
+            : _mediaEncoder.EncoderPath;
     }
 
     private static async Task DrainProcessOutputAsync(StreamReader reader, DownloadJob job)

@@ -18,8 +18,8 @@
                     </div>
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="FfmpegPath">FFmpeg path</label>
-                        <input id="FfmpegPath" name="FfmpegPath" type="text" is="emby-input" />
-                        <div class="fieldDescription">Executable name or absolute path. Used to combine HLS streams.</div>
+                        <input id="FfmpegPath" name="FfmpegPath" type="text" is="emby-input" placeholder="Automatic (Jellyfin FFmpeg)" />
+                        <div class="fieldDescription">Leave blank to use Jellyfin's configured FFmpeg path. Enter a path to override it.</div>
                     </div>
                     <div>
                         <button is="emby-button" type="submit" class="raised button-submit block emby-button">
@@ -115,7 +115,8 @@
                     ApiClient.getPluginConfiguration(VoeDlConfig.pluginUniqueId)
                         .then(function (config) {
                             document.querySelector('#DownloadPath').value = config.DownloadPath || '';
-                            document.querySelector('#FfmpegPath').value = config.FfmpegPath || 'ffmpeg';
+                            var ffmpegPath = (config.FfmpegPath || '').trim();
+                            document.querySelector('#FfmpegPath').value = ffmpegPath.toLowerCase() === 'ffmpeg' ? '' : ffmpegPath;
                             return loadVoeDlJobs();
                         })
                         .then(function () { Dashboard.hideLoadingMsg(); })
@@ -127,7 +128,7 @@
                 Dashboard.showLoadingMsg();
                 ApiClient.getPluginConfiguration(VoeDlConfig.pluginUniqueId).then(function (config) {
                     config.DownloadPath = document.querySelector('#DownloadPath').value.trim();
-                    config.FfmpegPath = document.querySelector('#FfmpegPath').value.trim() || 'ffmpeg';
+                    config.FfmpegPath = document.querySelector('#FfmpegPath').value.trim();
                     ApiClient.updatePluginConfiguration(VoeDlConfig.pluginUniqueId, config).then(function (result) {
                         Dashboard.processPluginConfigurationUpdateResult(result);
                     }).catch(function (error) { Dashboard.hideLoadingMsg(); showVoeDlError(error); });

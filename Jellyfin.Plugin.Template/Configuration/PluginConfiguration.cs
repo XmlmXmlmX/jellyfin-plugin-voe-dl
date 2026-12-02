@@ -13,7 +13,7 @@ public class PluginConfiguration : BasePluginConfiguration
     public string DownloadPath { get; set; } = string.Empty;
 
     /// <summary>
-    /// Gets or sets the path to FFmpeg used to download HLS streams.
+    /// Gets or sets an optional FFmpeg path override. When empty, the path configured in Jellyfin is used.
     /// </summary>
-    public string FfmpegPath { get; set; } = "ffmpeg";
+    public string FfmpegPath { get; set; } = string.Empty;
 }

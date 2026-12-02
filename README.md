@@ -18,7 +18,7 @@ The plugin configuration page and in-memory download queue are implemented. The 
 
 - Jellyfin 10.11.x (built against Jellyfin 10.11.5)
 - .NET 9
-- FFmpeg installed on the Jellyfin host for HLS stream handling once download execution is connected
+- Jellyfin's FFmpeg executable configured on the server for HLS stream handling once download execution is connected
 
 ## Install from the Jellyfin plugin catalog
 
@@ -39,7 +39,7 @@ The manifest is updated when a GitHub release is published. The plugin repositor
 Open **Dashboard → Plugins → VOE Downloader** to configure:
 
 - **Download directory**: An absolute path on the Jellyfin server. If left blank, the plugin uses its data directory's `downloads` subfolder. Choose a directory writable by the Jellyfin service account; a library folder can be used if you want downloaded files to be indexed by Jellyfin.
-- **FFmpeg path**: The executable name or an absolute path to FFmpeg. The default is `ffmpeg`. FFmpeg is not bundled with the plugin.
+- **FFmpeg path**: Leave blank to use the FFmpeg path Jellyfin has selected for the server. Enter a path to override it manually. FFmpeg is not bundled with the plugin.
 
 These settings are available in the current dashboard page, but downloads will not begin until queue processing is implemented.
 
