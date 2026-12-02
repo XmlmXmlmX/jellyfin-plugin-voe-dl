@@ -3,9 +3,10 @@
 
 import hashlib
 import json
-import re
 import sys
 from pathlib import Path
+
+from release_version import normalize_version
 
 
 PLUGIN = {
@@ -22,15 +23,6 @@ PLUGIN = {
 def fail(message: str) -> None:
     print(message, file=sys.stderr)
     raise SystemExit(1)
-
-
-def normalize_version(tag: str) -> str:
-    version = tag[1:] if tag.lower().startswith("v") else tag
-    if re.fullmatch(r"\d+(?:\.\d+){2}", version):
-        version += ".0"
-    if not re.fullmatch(r"\d+(?:\.\d+){3}", version):
-        fail(f"Release tag {tag!r} is not a three- or four-part numeric version.")
-    return version
 
 
 def package_checksum(package: Path) -> str:
@@ -54,7 +46,10 @@ def update_manifest(manifest_path: Path, release_path: Path, package_path: Path)
     if not source_url:
         fail(f"Release asset {package_name!r} has no browser download URL.")
 
-    version = normalize_version(release["tagName"])
+    try:
+        version = normalize_version(release["tagName"])
+    except ValueError as error:
+        fail(str(error))
     release_body = (release.get("body") or "").strip()
     timestamp = release.get("publishedAt")
     if not timestamp:

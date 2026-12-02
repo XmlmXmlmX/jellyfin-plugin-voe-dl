@@ -7,6 +7,9 @@ Awesome! This guide is for you. Jellyfin plugins are written using the dotnet st
 Publishing a GitHub release updates `manifest.json` in the
 [jellyfin-plugin-manifest repository](https://github.com/XmlmXmlmX/jellyfin-plugin-manifest)
 with the release package URL, checksum, version, and changelog.
+The release tag must be `vMAJOR.MINOR.PATCH` or a four-part numeric version;
+three-part tags are normalized to `MAJOR.MINOR.PATCH.0` for the package and
+assembly version.
 
 To enable the update, add a repository Actions secret named
 `MANIFEST_REPO_TOKEN` to this plugin repository. Use a fine-grained personal

@@ -3,5 +3,8 @@
         <Version>0.0.0.0</Version>
         <AssemblyVersion>0.0.0.0</AssemblyVersion>
         <FileVersion>0.0.0.0</FileVersion>
+        <Version Condition="'$(PluginReleaseVersion)' != ''">$(PluginReleaseVersion)</Version>
+        <AssemblyVersion Condition="'$(PluginReleaseVersion)' != ''">$(PluginReleaseVersion)</AssemblyVersion>
+        <FileVersion Condition="'$(PluginReleaseVersion)' != ''">$(PluginReleaseVersion)</FileVersion>
     </PropertyGroup>
 </Project>
