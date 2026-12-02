@@ -39,7 +39,7 @@ public sealed class DownloadsController : ControllerBase
     /// <summary>
     /// Queues a VOE URL for download.
     /// </summary>
-    /// <param name="request">The URL and optional filename.</param>
+    /// <param name="request">The URL, optional title, and media type.</param>
     /// <returns>The newly queued job.</returns>
     [HttpPost]
     public ActionResult<DownloadJobDto> CreateDownload([FromBody] CreateDownloadRequest? request)
@@ -49,9 +49,16 @@ public sealed class DownloadsController : ControllerBase
             return BadRequest(new { message = "A VOE URL is required." });
         }
 
+        if (!Enum.TryParse<DownloadMediaType>(request.MediaType, true, out var mediaType)
+            || !Enum.IsDefined(mediaType)
+            || !string.Equals(Enum.GetName(mediaType), request.MediaType, StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest(new { message = "Media type must be Movie or Series." });
+        }
+
         try
         {
-            var job = _downloadQueue.Enqueue(request.Url.Trim(), request.Title);
+            var job = _downloadQueue.Enqueue(request.Url.Trim(), request.Title, mediaType);
             return Accepted(job.ToDto());
         }
         catch (InvalidOperationException exception)

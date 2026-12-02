@@ -64,10 +64,11 @@ public sealed class DownloadQueueService : IDisposable
     /// </summary>
     /// <param name="url">The VOE page or direct media URL.</param>
     /// <param name="title">An optional filename override.</param>
+    /// <param name="mediaType">The media category for the download.</param>
     /// <returns>The new queued job.</returns>
-    public DownloadJob Enqueue(string url, string? title)
+    public DownloadJob Enqueue(string url, string? title, DownloadMediaType mediaType)
     {
-        var job = new DownloadJob(url, title);
+        var job = new DownloadJob(url, title, mediaType);
         _jobs[job.Id] = job;
         return job;
     }
@@ -150,7 +151,7 @@ public sealed class DownloadQueueService : IDisposable
         job.SetMessage("Resolving VOE source.");
         var source = await _resolver.ResolveAsync(job.Url, job.CancellationToken).ConfigureAwait(false);
         var title = string.IsNullOrWhiteSpace(job.TitleOverride) ? source.Title : job.TitleOverride.Trim();
-        var downloadDirectory = GetDownloadDirectory();
+        var downloadDirectory = GetDownloadDirectory(job.MediaType, title);
         Directory.CreateDirectory(downloadDirectory);
 
         var extension = source.MediaType == "hls" ? ".mkv" : GetExtension(source.MediaUri, source.MediaType);
@@ -182,9 +183,19 @@ public sealed class DownloadQueueService : IDisposable
         }
     }
 
-    private static string GetDownloadDirectory()
+    private static string GetDownloadDirectory(DownloadMediaType mediaType, string title)
     {
-        var configuredPath = Plugin.Instance?.Configuration.DownloadPath;
+        var configuration = Plugin.Instance?.Configuration;
+        var mediaTypePath = mediaType switch
+        {
+            DownloadMediaType.Movie => configuration?.MovieDownloadPath,
+            DownloadMediaType.Series => configuration?.SeriesDownloadPath,
+            _ => throw new ArgumentOutOfRangeException(nameof(mediaType), mediaType, "Unsupported media type.")
+        };
+        var configuredPath = string.IsNullOrWhiteSpace(mediaTypePath)
+            ? configuration?.DownloadPath
+            : mediaTypePath;
+        string downloadDirectory;
         if (!string.IsNullOrWhiteSpace(configuredPath))
         {
             if (!Path.IsPathFullyQualified(configuredPath))
@@ -192,16 +203,22 @@ public sealed class DownloadQueueService : IDisposable
                 throw new InvalidOperationException("The download directory must be an absolute path.");
             }
 
-            return Path.GetFullPath(configuredPath);
+            downloadDirectory = Path.GetFullPath(configuredPath);
         }
-
-        var pluginDataPath = Plugin.Instance?.DataFolderPath;
-        if (string.IsNullOrWhiteSpace(pluginDataPath))
+        else
         {
-            throw new InvalidOperationException("The plugin data directory is unavailable.");
+            var pluginDataPath = Plugin.Instance?.DataFolderPath;
+            if (string.IsNullOrWhiteSpace(pluginDataPath))
+            {
+                throw new InvalidOperationException("The plugin data directory is unavailable.");
+            }
+
+            downloadDirectory = Path.Combine(pluginDataPath, "downloads");
         }
 
-        return Path.Combine(pluginDataPath, "downloads");
+        return mediaType == DownloadMediaType.Movie && configuration?.CreateMovieSubfolder == true
+            ? Path.Combine(downloadDirectory, SanitizeFilename(title))
+            : downloadDirectory;
     }
 
     private async Task DownloadFileAsync(ResolvedVoeSource source, string destinationPath, DownloadJob job)

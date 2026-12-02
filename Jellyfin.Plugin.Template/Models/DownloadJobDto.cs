@@ -23,6 +23,11 @@ public sealed class DownloadJobDto
     public string? Title { get; set; }
 
     /// <summary>
+    /// Gets or sets the media category.
+    /// </summary>
+    public string MediaType { get; set; } = string.Empty;
+
+    /// <summary>
     /// Gets or sets the job status.
     /// </summary>
     public string Status { get; set; } = string.Empty;

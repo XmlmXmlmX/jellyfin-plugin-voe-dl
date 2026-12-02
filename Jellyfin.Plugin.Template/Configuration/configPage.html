@@ -5,47 +5,82 @@
     <title>VOE Downloader</title>
 </head>
 <body>
-    <div id="VoeDlPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button">
+    <div id="VoeDlPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox">
         <div data-role="content">
             <div class="content-primary">
                 <h1>VOE Downloader</h1>
                 <p>Submit VOE URLs to the server-side download queue. Download processing is not currently enabled.</p>
-                <form id="VoeDlConfigForm">
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="DownloadPath">Download directory</label>
-                        <input id="DownloadPath" name="DownloadPath" type="text" is="emby-input" />
-                        <div class="fieldDescription">Absolute path on the Jellyfin server, ideally a media library folder. Leave blank to use the plugin data directory.</div>
-                    </div>
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="FfmpegPath">FFmpeg path</label>
-                        <input id="FfmpegPath" name="FfmpegPath" type="text" is="emby-input" placeholder="Automatic (Jellyfin FFmpeg)" />
-                        <div class="fieldDescription">Leave blank to use Jellyfin's configured FFmpeg path. Enter a path to override it.</div>
-                    </div>
-                    <div>
-                        <button is="emby-button" type="submit" class="raised button-submit block emby-button">
-                            <span>Save settings</span>
+                <div class="emby-tabs">
+                    <div class="emby-tabs-slider" role="tablist" aria-label="VOE Downloader">
+                        <button is="emby-button" type="button" class="emby-tab-button emby-tab-button-active" id="VoeDlDownloadsTab" role="tab" aria-selected="true" aria-controls="VoeDlDownloadsPanel" data-voe-tab="downloads">
+                            <span class="emby-tab-button-label">Downloads</span>
+                        </button>
+                        <button is="emby-button" type="button" class="emby-tab-button" id="VoeDlSettingsTab" role="tab" aria-selected="false" aria-controls="VoeDlSettingsPanel" data-voe-tab="settings" tabindex="-1">
+                            <span class="emby-tab-button-label">Settings</span>
                         </button>
                     </div>
-                </form>
-
-                <h2>Queue a download</h2>
-                <form id="VoeDlDownloadForm">
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="VoeUrl">VOE-URL</label>
-                        <input id="VoeUrl" name="VoeUrl" type="url" is="emby-input" required placeholder="https://voe.sx/..." />
-                    </div>
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="VoeTitle">File name (optional)</label>
-                        <input id="VoeTitle" name="VoeTitle" type="text" is="emby-input" />
-                    </div>
-                    <button is="emby-button" type="submit" class="raised button-submit emby-button"><span>Add to queue</span></button>
-                </form>
-
-                <h2>Downloads</h2>
+                </div>
                 <div id="VoeDlMessage" role="status"></div>
-                <div id="VoeDlJobs"></div>
-                <button id="VoeDlRefresh" is="emby-button" type="button" class="emby-button"><span>Refresh</span></button>
-                <button id="VoeDlClear" is="emby-button" type="button" class="emby-button"><span>Clear finished jobs</span></button>
+                <section id="VoeDlDownloadsPanel" class="tabContent" role="tabpanel" aria-labelledby="VoeDlDownloadsTab" data-voe-panel="downloads">
+                    <h2>Queue a download</h2>
+                    <form id="VoeDlDownloadForm">
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="MediaType">Media type</label>
+                            <select id="MediaType" name="MediaType" is="emby-select">
+                                <option value="Movie">Movie</option>
+                                <option value="Series">Series</option>
+                            </select>
+                            <div class="fieldDescription">The selected type determines which default download path is used.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="VoeUrl">VOE URL</label>
+                            <input id="VoeUrl" name="VoeUrl" type="url" is="emby-input" required placeholder="https://voe.sx/..." />
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="VoeTitle">Title (optional)</label>
+                            <input id="VoeTitle" name="VoeTitle" type="text" is="emby-input" />
+                        </div>
+                        <button is="emby-button" type="submit" class="raised button-submit emby-button"><span>Add to queue</span></button>
+                    </form>
+
+                    <h2>Downloads</h2>
+                    <div id="VoeDlJobs"></div>
+                    <button id="VoeDlRefresh" is="emby-button" type="button" class="emby-button"><span>Refresh</span></button>
+                    <button id="VoeDlClear" is="emby-button" type="button" class="emby-button"><span>Clear finished jobs</span></button>
+                </section>
+                <section id="VoeDlSettingsPanel" class="tabContent" role="tabpanel" aria-labelledby="VoeDlSettingsTab" data-voe-panel="settings" hidden>
+                    <form id="VoeDlConfigForm">
+                        <h2>Path settings</h2>
+                        <p>Set separate default paths for movie and series downloads. A media-specific path takes priority over the fallback path.</p>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="MovieDownloadPath">Default movie download path</label>
+                            <input id="MovieDownloadPath" name="MovieDownloadPath" type="text" is="emby-input" />
+                            <div class="fieldDescription">Absolute path used for downloads marked as Movie. Leave blank to use the fallback path.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="SeriesDownloadPath">Default series download path</label>
+                            <input id="SeriesDownloadPath" name="SeriesDownloadPath" type="text" is="emby-input" />
+                            <div class="fieldDescription">Absolute path used for downloads marked as Series. Leave blank to use the fallback path.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="DownloadPath">Fallback download path</label>
+                            <input id="DownloadPath" name="DownloadPath" type="text" is="emby-input" />
+                            <div class="fieldDescription">Absolute path used when the selected media type has no specific path. Leave blank to use the plugin data directory.</div>
+                        </div>
+                        <label class="emby-checkbox-label">
+                            <input id="CreateMovieSubfolder" name="CreateMovieSubfolder" type="checkbox" is="emby-checkbox" />
+                            <span class="checkboxLabel">Create a title subfolder for movie downloads</span>
+                        </label>
+
+                        <h2>FFmpeg</h2>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="FfmpegPath">FFmpeg path override</label>
+                            <input id="FfmpegPath" name="FfmpegPath" type="text" is="emby-input" placeholder="Automatic (Jellyfin FFmpeg)" />
+                            <div class="fieldDescription">Leave blank to use Jellyfin's configured FFmpeg path. Enter a path to override it.</div>
+                        </div>
+                        <button is="emby-button" type="submit" class="raised button-submit emby-button"><span>Save settings</span></button>
+                    </form>
+                </section>
             </div>
         </div>
         <script type="text/javascript">
@@ -76,11 +111,15 @@
                     row.className = 'card padded';
                     var title = document.createElement('strong');
                     title.textContent = job.title || job.url;
+                    var mediaType = document.createElement('div');
+                    mediaType.className = 'secondaryText';
+                    mediaType.textContent = job.mediaType || 'Movie';
                     var status = document.createElement('div');
                     status.textContent = job.status + (job.progressPercent == null ? '' : ' — ' + Math.floor(job.progressPercent) + '%');
                     var detail = document.createElement('div');
                     detail.textContent = job.message || '';
                     row.appendChild(title);
+                    row.appendChild(mediaType);
                     row.appendChild(status);
                     row.appendChild(detail);
                     if (job.status === 'Queued' || job.status === 'Running') {
@@ -109,12 +148,49 @@
                     .catch(showVoeDlError);
             }
 
+            function activateVoeTab(tabName, focusTab) {
+                document.querySelectorAll('[data-voe-tab]').forEach(function (tab) {
+                    var isSelected = tab.getAttribute('data-voe-tab') === tabName;
+                    tab.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+                    tab.tabIndex = isSelected ? 0 : -1;
+                    tab.classList.toggle('emby-tab-button-active', isSelected);
+                    if (isSelected && focusTab) {
+                        tab.focus();
+                    }
+                });
+                document.querySelectorAll('[data-voe-panel]').forEach(function (panel) {
+                    panel.hidden = panel.getAttribute('data-voe-panel') !== tabName;
+                });
+            }
+
+            document.querySelectorAll('[data-voe-tab]').forEach(function (tab) {
+                tab.addEventListener('click', function () {
+                    activateVoeTab(tab.getAttribute('data-voe-tab'), false);
+                });
+                tab.addEventListener('keydown', function (event) {
+                    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key === 'Home' || event.key === 'End') {
+                        event.preventDefault();
+                        var tabs = Array.from(document.querySelectorAll('[data-voe-tab]'));
+                        var currentIndex = tabs.indexOf(tab);
+                        var nextIndex = event.key === 'Home'
+                            ? 0
+                            : event.key === 'End'
+                                ? tabs.length - 1
+                                : (currentIndex + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
+                        activateVoeTab(tabs[nextIndex].getAttribute('data-voe-tab'), true);
+                    }
+                });
+            });
+
             document.querySelector('#VoeDlPage')
                 .addEventListener('pageshow', function() {
                     Dashboard.showLoadingMsg();
                     ApiClient.getPluginConfiguration(VoeDlConfig.pluginUniqueId)
                         .then(function (config) {
                             document.querySelector('#DownloadPath').value = config.DownloadPath || '';
+                            document.querySelector('#MovieDownloadPath').value = config.MovieDownloadPath || '';
+                            document.querySelector('#SeriesDownloadPath').value = config.SeriesDownloadPath || '';
+                            document.querySelector('#CreateMovieSubfolder').checked = !!config.CreateMovieSubfolder;
                             var ffmpegPath = (config.FfmpegPath || '').trim();
                             document.querySelector('#FfmpegPath').value = ffmpegPath.toLowerCase() === 'ffmpeg' ? '' : ffmpegPath;
                             return loadVoeDlJobs();
@@ -128,6 +204,9 @@
                 Dashboard.showLoadingMsg();
                 ApiClient.getPluginConfiguration(VoeDlConfig.pluginUniqueId).then(function (config) {
                     config.DownloadPath = document.querySelector('#DownloadPath').value.trim();
+                    config.MovieDownloadPath = document.querySelector('#MovieDownloadPath').value.trim();
+                    config.SeriesDownloadPath = document.querySelector('#SeriesDownloadPath').value.trim();
+                    config.CreateMovieSubfolder = document.querySelector('#CreateMovieSubfolder').checked;
                     config.FfmpegPath = document.querySelector('#FfmpegPath').value.trim();
                     ApiClient.updatePluginConfiguration(VoeDlConfig.pluginUniqueId, config).then(function (result) {
                         Dashboard.processPluginConfigurationUpdateResult(result);
@@ -142,7 +221,8 @@
                 e.preventDefault();
                 var url = document.querySelector('#VoeUrl').value.trim();
                 var title = document.querySelector('#VoeTitle').value.trim();
-                voeDlApi(VoeDlConfig.apiRoot, 'POST', { url: url, title: title || null })
+                var mediaType = document.querySelector('#MediaType').value;
+                voeDlApi(VoeDlConfig.apiRoot, 'POST', { url: url, title: title || null, mediaType: mediaType })
                     .then(function () {
                         document.querySelector('#VoeUrl').value = '';
                         document.querySelector('#VoeTitle').value = '';

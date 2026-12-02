@@ -10,7 +10,7 @@ The plugin is VOE-only. It does not provide YouTube or MediathekViewWeb download
 
 ## Current status
 
-The plugin configuration page and in-memory download queue are implemented. The page can accept a URL, display queued jobs, and expose configuration for the output directory and FFmpeg.
+The plugin configuration page and in-memory download queue are implemented. The Downloads tab can accept a URL, select a media type, and display queued jobs; the Settings tab configures media-specific output paths and FFmpeg.
 
 **Downloads are not currently executed.** The source resolver and download routines exist in the code, but no background worker or API action currently starts queued jobs. Submitted jobs therefore remain queued, and no video file is saved. Queue entries are also lost when Jellyfin restarts. This limitation must be addressed before the plugin can be used for actual downloads.
 
@@ -38,10 +38,12 @@ The manifest is updated when a GitHub release is published. The plugin repositor
 
 Open **Dashboard → Plugins → VOE Downloader** to configure:
 
-- **Download directory**: An absolute path on the Jellyfin server. If left blank, the plugin uses its data directory's `downloads` subfolder. Choose a directory writable by the Jellyfin service account; a library folder can be used if you want downloaded files to be indexed by Jellyfin.
+- **Movie download path** and **Series download path**: Optional absolute paths selected by the media type on the Downloads tab.
+- **Fallback download path**: Used when no path is set for the selected media type. If left blank, the plugin uses its data directory's `downloads` subfolder.
+- **Movie title subfolders**: Optionally save each movie in a subfolder named after its title.
 - **FFmpeg path**: Leave blank to use the FFmpeg path Jellyfin has selected for the server. Enter a path to override it manually. FFmpeg is not bundled with the plugin.
 
-These settings are available in the current dashboard page, but downloads will not begin until queue processing is implemented.
+The plugin page is split into **Downloads** and **Settings** tabs. Choose **Movie** or **Series** when adding a download; the selected type determines its default destination. Choose directories writable by the Jellyfin service account. These settings are available in the dashboard, but downloads will not begin until queue processing is implemented.
 
 ## Build from source
 

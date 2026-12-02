@@ -15,10 +15,12 @@ public sealed class DownloadJob : IDisposable
     /// </summary>
     /// <param name="url">The submitted source URL.</param>
     /// <param name="titleOverride">An optional output filename.</param>
-    public DownloadJob(string url, string? titleOverride)
+    /// <param name="mediaType">The media category for the download.</param>
+    public DownloadJob(string url, string? titleOverride, DownloadMediaType mediaType)
     {
         Url = url;
         TitleOverride = titleOverride;
+        MediaType = mediaType;
         CreatedAt = DateTimeOffset.UtcNow;
         Status = "Queued";
     }
@@ -37,6 +39,11 @@ public sealed class DownloadJob : IDisposable
     /// Gets the optional title override.
     /// </summary>
     public string? TitleOverride { get; }
+
+    /// <summary>
+    /// Gets the media category.
+    /// </summary>
+    public DownloadMediaType MediaType { get; }
 
     /// <summary>
     /// Gets the display title.
@@ -173,6 +180,7 @@ public sealed class DownloadJob : IDisposable
             Id = Id,
             Url = Url,
             Title = Title ?? TitleOverride,
+            MediaType = MediaType.ToString(),
             Status = Status,
             CreatedAt = CreatedAt,
             ProgressPercent = ProgressPercent,

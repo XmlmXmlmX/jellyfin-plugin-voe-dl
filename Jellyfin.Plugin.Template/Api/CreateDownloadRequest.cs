@@ -1,3 +1,5 @@
+using Jellyfin.Plugin.VoeDl.Models;
+
 namespace Jellyfin.Plugin.VoeDl.Api;
 
 /// <summary>
@@ -14,4 +16,9 @@ public sealed class CreateDownloadRequest
     /// Gets or sets an optional output filename without extension.
     /// </summary>
     public string? Title { get; set; }
+
+    /// <summary>
+    /// Gets or sets the media category for the download.
+    /// </summary>
+    public string MediaType { get; set; } = nameof(DownloadMediaType.Movie);
 }
