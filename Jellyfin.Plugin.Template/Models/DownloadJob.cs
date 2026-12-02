@@ -1,0 +1,183 @@
+using System;
+using System.Threading;
+
+namespace Jellyfin.Plugin.VoeDl.Models;
+
+/// <summary>
+/// Represents one queued VOE download.
+/// </summary>
+public sealed class DownloadJob : IDisposable
+{
+    private readonly CancellationTokenSource _cancellation = new();
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DownloadJob"/> class.
+    /// </summary>
+    /// <param name="url">The submitted source URL.</param>
+    /// <param name="titleOverride">An optional output filename.</param>
+    public DownloadJob(string url, string? titleOverride)
+    {
+        Url = url;
+        TitleOverride = titleOverride;
+        CreatedAt = DateTimeOffset.UtcNow;
+        Status = "Queued";
+    }
+
+    /// <summary>
+    /// Gets the job identifier.
+    /// </summary>
+    public Guid Id { get; } = Guid.NewGuid();
+
+    /// <summary>
+    /// Gets the submitted URL.
+    /// </summary>
+    public string Url { get; }
+
+    /// <summary>
+    /// Gets the optional title override.
+    /// </summary>
+    public string? TitleOverride { get; }
+
+    /// <summary>
+    /// Gets the display title.
+    /// </summary>
+    public string? Title { get; private set; }
+
+    /// <summary>
+    /// Gets the job status.
+    /// </summary>
+    public string Status { get; private set; }
+
+    /// <summary>
+    /// Gets the creation time.
+    /// </summary>
+    public DateTimeOffset CreatedAt { get; }
+
+    /// <summary>
+    /// Gets the download progress percentage, when known.
+    /// </summary>
+    public double? ProgressPercent { get; private set; }
+
+    /// <summary>
+    /// Gets the current status message.
+    /// </summary>
+    public string Message { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Gets the resulting file path.
+    /// </summary>
+    public string? FilePath { get; private set; }
+
+    /// <summary>
+    /// Gets the job cancellation token.
+    /// </summary>
+    public CancellationToken CancellationToken => _cancellation.Token;
+
+    /// <summary>
+    /// Gets a value indicating whether the job is in a terminal state.
+    /// </summary>
+    public bool IsInactive => Status is "Completed" or "Failed" or "Cancelled";
+
+    /// <summary>
+    /// Marks the job as running unless it has already been cancelled.
+    /// </summary>
+    /// <returns>True when the job can run.</returns>
+    public bool TryStart()
+    {
+        if (_cancellation.IsCancellationRequested)
+        {
+            return false;
+        }
+
+        Status = "Running";
+        return true;
+    }
+
+    /// <summary>
+    /// Requests cancellation and marks the job cancelled.
+    /// </summary>
+    /// <returns>True if cancellation was requested.</returns>
+    public bool Cancel()
+    {
+        if (IsInactive)
+        {
+            return false;
+        }
+
+        Status = "Cancelled";
+        Message = "Download abgebrochen.";
+        _cancellation.Cancel();
+        return true;
+    }
+
+    /// <summary>
+    /// Marks the job as completed.
+    /// </summary>
+    public void Complete()
+    {
+        Status = "Completed";
+        ProgressPercent = 100;
+        Message = "Download abgeschlossen.";
+    }
+
+    /// <summary>
+    /// Marks the job as failed.
+    /// </summary>
+    /// <param name="message">The failure reason.</param>
+    public void Fail(string message)
+    {
+        Status = "Failed";
+        Message = message;
+    }
+
+    /// <summary>
+    /// Sets the display title.
+    /// </summary>
+    /// <param name="title">The title.</param>
+    public void SetTitle(string title) => Title = title;
+
+    /// <summary>
+    /// Sets the current message.
+    /// </summary>
+    /// <param name="message">The message.</param>
+    public void SetMessage(string message) => Message = message;
+
+    /// <summary>
+    /// Sets download progress.
+    /// </summary>
+    /// <param name="progressPercent">The percentage or null when unknown.</param>
+    public void SetProgress(double? progressPercent) => ProgressPercent = progressPercent;
+
+    /// <summary>
+    /// Sets the resulting output file.
+    /// </summary>
+    /// <param name="filePath">The output path.</param>
+    public void SetFilePath(string filePath) => FilePath = filePath;
+
+    /// <summary>
+    /// Releases the cancellation token source.
+    /// </summary>
+    public void DisposeCancellation() => Dispose();
+
+    /// <inheritdoc />
+    public void Dispose() => _cancellation.Dispose();
+
+    /// <summary>
+    /// Creates an API-safe snapshot of the job.
+    /// </summary>
+    /// <returns>The job data transfer object.</returns>
+    public DownloadJobDto ToDto()
+    {
+        return new DownloadJobDto
+        {
+            Id = Id,
+            Url = Url,
+            Title = Title ?? TitleOverride,
+            Status = Status,
+            CreatedAt = CreatedAt,
+            ProgressPercent = ProgressPercent,
+            Message = Message,
+            FilePath = FilePath
+        };
+    }
+}

@@ -1,0 +1,335 @@
+using System;
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+using Jellyfin.Plugin.VoeDl.Configuration;
+using Jellyfin.Plugin.VoeDl.Models;
+using Microsoft.Extensions.Logging;
+
+namespace Jellyfin.Plugin.VoeDl.Services;
+
+/// <summary>
+/// Manages a single-worker download queue and the current download status.
+/// </summary>
+public sealed class DownloadQueueService : IDisposable
+{
+    private const int BufferSize = 81_920;
+    private static readonly char[] InvalidFilenameCharacters = ['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
+
+    private readonly ConcurrentDictionary<Guid, DownloadJob> _jobs = new();
+    private readonly SemaphoreSlim _downloadSlot = new(1, 1);
+    private readonly VoeSourceResolver _resolver;
+    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly ILogger<DownloadQueueService> _logger;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DownloadQueueService"/> class.
+    /// </summary>
+    /// <param name="resolver">The VOE source resolver.</param>
+    /// <param name="httpClientFactory">The HTTP client factory.</param>
+    /// <param name="logger">The logger.</param>
+    public DownloadQueueService(
+        VoeSourceResolver resolver,
+        IHttpClientFactory httpClientFactory,
+        ILogger<DownloadQueueService> logger)
+    {
+        _resolver = resolver;
+        _httpClientFactory = httpClientFactory;
+        _logger = logger;
+    }
+
+    /// <summary>
+    /// Gets the latest download jobs.
+    /// </summary>
+    /// <returns>Download jobs, newest first.</returns>
+    public DownloadJobDto[] GetJobs()
+    {
+        return _jobs.Values
+            .OrderByDescending(job => job.CreatedAt)
+            .Select(job => job.ToDto())
+            .ToArray();
+    }
+
+    /// <summary>
+    /// Adds a VOE URL to the download queue.
+    /// </summary>
+    /// <param name="url">The VOE page or direct media URL.</param>
+    /// <param name="title">An optional filename override.</param>
+    /// <returns>The new queued job.</returns>
+    public DownloadJob Enqueue(string url, string? title)
+    {
+        var job = new DownloadJob(url, title);
+        _jobs[job.Id] = job;
+        return job;
+    }
+
+    /// <summary>
+    /// Cancels a queued or running download.
+    /// </summary>
+    /// <param name="id">The download identifier.</param>
+    /// <returns>True when the download was cancelled.</returns>
+    public bool Cancel(Guid id)
+    {
+        if (!_jobs.TryGetValue(id, out var job) || !job.Cancel())
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Removes completed, failed and cancelled jobs from the queue view.
+    /// </summary>
+    public void ClearInactive()
+    {
+        foreach (var job in _jobs.Values.Where(job => job.IsInactive))
+        {
+            _jobs.TryRemove(job.Id, out _);
+        }
+    }
+
+    /// <summary>
+    /// Processes a job only when explicitly invoked by the authenticated download API.
+    /// </summary>
+    /// <param name="id">The download identifier.</param>
+    /// <param name="requestCancellationToken">The API request cancellation token.</param>
+    /// <returns>A task that completes when the download finishes.</returns>
+    public async Task ProcessAsync(Guid id, CancellationToken requestCancellationToken)
+    {
+        if (!_jobs.TryGetValue(id, out var job))
+        {
+            throw new InvalidOperationException("Der Download wurde nicht gefunden.");
+        }
+
+        using var requestCancellation = requestCancellationToken.Register(() => job.Cancel());
+        var acquiredSlot = false;
+        try
+        {
+            await _downloadSlot.WaitAsync(job.CancellationToken).ConfigureAwait(false);
+            acquiredSlot = true;
+            if (!job.TryStart())
+            {
+                return;
+            }
+
+            await ProcessJobAsync(job).ConfigureAwait(false);
+            job.Complete();
+        }
+        catch (OperationCanceledException) when (job.CancellationToken.IsCancellationRequested)
+        {
+            job.Cancel();
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "VOE download {DownloadId} failed for {Url}", job.Id, job.Url);
+            job.Fail(exception.Message);
+        }
+        finally
+        {
+            if (acquiredSlot)
+            {
+                _downloadSlot.Release();
+            }
+
+            job.DisposeCancellation();
+        }
+    }
+
+    private async Task ProcessJobAsync(DownloadJob job)
+    {
+        job.SetMessage("VOE-Quelle wird aufgelöst.");
+        var source = await _resolver.ResolveAsync(job.Url, job.CancellationToken).ConfigureAwait(false);
+        var title = string.IsNullOrWhiteSpace(job.TitleOverride) ? source.Title : job.TitleOverride.Trim();
+        var downloadDirectory = GetDownloadDirectory();
+        Directory.CreateDirectory(downloadDirectory);
+
+        var extension = source.MediaType == "hls" ? ".mkv" : GetExtension(source.MediaUri, source.MediaType);
+        var outputPath = GetUniquePath(downloadDirectory, SanitizeFilename(title), extension);
+        var temporaryPath = Path.Combine(downloadDirectory, "." + Guid.NewGuid().ToString("N") + ".partial" + extension);
+        job.SetTitle(Path.GetFileNameWithoutExtension(outputPath));
+        job.SetMessage("Video wird heruntergeladen.");
+
+        try
+        {
+            if (source.MediaType == "hls")
+            {
+                await DownloadHlsAsync(source, temporaryPath, job).ConfigureAwait(false);
+            }
+            else
+            {
+                await DownloadFileAsync(source, temporaryPath, job).ConfigureAwait(false);
+            }
+
+            File.Move(temporaryPath, outputPath);
+            job.SetFilePath(outputPath);
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath))
+            {
+                File.Delete(temporaryPath);
+            }
+        }
+    }
+
+    private static string GetDownloadDirectory()
+    {
+        var configuredPath = Plugin.Instance?.Configuration.DownloadPath;
+        if (!string.IsNullOrWhiteSpace(configuredPath))
+        {
+            if (!Path.IsPathFullyQualified(configuredPath))
+            {
+                throw new InvalidOperationException("Das Download-Verzeichnis muss ein absoluter Pfad sein.");
+            }
+
+            return Path.GetFullPath(configuredPath);
+        }
+
+        var pluginDataPath = Plugin.Instance?.DataFolderPath;
+        if (string.IsNullOrWhiteSpace(pluginDataPath))
+        {
+            throw new InvalidOperationException("Der Plugin-Datenordner ist nicht verfügbar.");
+        }
+
+        return Path.Combine(pluginDataPath, "downloads");
+    }
+
+    private async Task DownloadFileAsync(ResolvedVoeSource source, string destinationPath, DownloadJob job)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, source.MediaUri);
+        request.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36");
+        request.Headers.Referrer = new Uri("https://voe.sx/");
+        using var response = await _httpClientFactory.CreateClient("VoeDownloader")
+            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, job.CancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+
+        var totalBytes = response.Content.Headers.ContentLength;
+        var input = await response.Content.ReadAsStreamAsync(job.CancellationToken).ConfigureAwait(false);
+        await using (input.ConfigureAwait(false))
+        {
+            var output = new FileStream(destinationPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, BufferSize, useAsync: true);
+            await using (output.ConfigureAwait(false))
+            {
+                var buffer = new byte[BufferSize];
+                long downloadedBytes = 0;
+                int bytesRead;
+                while ((bytesRead = await input.ReadAsync(buffer.AsMemory(), job.CancellationToken).ConfigureAwait(false)) > 0)
+                {
+                    await output.WriteAsync(buffer.AsMemory(0, bytesRead), job.CancellationToken).ConfigureAwait(false);
+                    downloadedBytes += bytesRead;
+                    job.SetProgress(totalBytes is > 0 ? (double)downloadedBytes / totalBytes.Value * 100 : null);
+                    job.SetMessage(totalBytes is > 0
+                        ? $"{downloadedBytes / 1_048_576d:F1} / {totalBytes.Value / 1_048_576d:F1} MB"
+                        : $"{downloadedBytes / 1_048_576d:F1} MB heruntergeladen");
+                }
+
+                if (downloadedBytes == 0)
+                {
+                    throw new InvalidOperationException("Die Videoquelle hat eine leere Datei zurückgegeben.");
+                }
+            }
+        }
+    }
+
+    private async Task DownloadHlsAsync(ResolvedVoeSource source, string destinationPath, DownloadJob job)
+    {
+        var ffmpegPath = Plugin.Instance?.Configuration.FfmpegPath;
+        if (string.IsNullOrWhiteSpace(ffmpegPath))
+        {
+            ffmpegPath = "ffmpeg";
+        }
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = ffmpegPath,
+            UseShellExecute = false,
+            RedirectStandardError = true,
+            RedirectStandardOutput = true,
+            CreateNoWindow = true
+        };
+        startInfo.ArgumentList.Add("-nostdin");
+        startInfo.ArgumentList.Add("-y");
+        startInfo.ArgumentList.Add("-user_agent");
+        startInfo.ArgumentList.Add("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36");
+        startInfo.ArgumentList.Add("-i");
+        startInfo.ArgumentList.Add(source.MediaUri.AbsoluteUri);
+        startInfo.ArgumentList.Add("-c");
+        startInfo.ArgumentList.Add("copy");
+        startInfo.ArgumentList.Add(destinationPath);
+
+        using var process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
+        if (!process.Start())
+        {
+            throw new InvalidOperationException("FFmpeg konnte nicht gestartet werden.");
+        }
+
+        using var cancellationRegistration = job.CancellationToken.Register(() =>
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+            }
+        });
+
+        var outputTask = DrainProcessOutputAsync(process.StandardOutput, job);
+        var errorTask = DrainProcessOutputAsync(process.StandardError, job);
+        await process.WaitForExitAsync(job.CancellationToken).ConfigureAwait(false);
+        await Task.WhenAll(outputTask, errorTask).ConfigureAwait(false);
+        if (process.ExitCode != 0)
+        {
+            throw new InvalidOperationException($"FFmpeg wurde mit Exitcode {process.ExitCode} beendet. Prüfe den FFmpeg-Pfad und die Server-Logs.");
+        }
+    }
+
+    private static async Task DrainProcessOutputAsync(StreamReader reader, DownloadJob job)
+    {
+        while (await reader.ReadLineAsync().ConfigureAwait(false) is { } line)
+        {
+            if (!string.IsNullOrWhiteSpace(line))
+            {
+                job.SetMessage(line.Length > 240 ? line[^240..] : line);
+            }
+        }
+    }
+
+    private static string GetExtension(Uri mediaUri, string mediaType)
+    {
+        var extension = Path.GetExtension(mediaUri.AbsolutePath);
+        return string.IsNullOrWhiteSpace(extension) ? "." + mediaType : extension.ToLowerInvariant();
+    }
+
+    private static string GetUniquePath(string directory, string title, string extension)
+    {
+        var path = Path.Combine(directory, title + extension);
+        for (var index = 1; File.Exists(path); index++)
+        {
+            path = Path.Combine(directory, $"{title} ({index}){extension}");
+        }
+
+        return path;
+    }
+
+    private static string SanitizeFilename(string title)
+    {
+        var safeTitle = new string(title
+            .Select(character => char.IsControl(character) || InvalidFilenameCharacters.Contains(character) ? '_' : character)
+            .ToArray()).Trim(' ', '.');
+        if (safeTitle.Length > 150)
+        {
+            safeTitle = safeTitle[..150].TrimEnd(' ', '.');
+        }
+
+        return string.IsNullOrWhiteSpace(safeTitle) ? "voe-video" : safeTitle;
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        _downloadSlot.Dispose();
+    }
+}

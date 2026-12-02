@@ -1,78 +1,164 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="de">
 <head>
     <meta charset="utf-8">
-    <title>Template</title>
+    <title>VOE Downloader</title>
 </head>
 <body>
-    <div id="TemplateConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox">
+    <div id="VoeDlPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button">
         <div data-role="content">
             <div class="content-primary">
-                <form id="TemplateConfigForm">
-                    <div class="selectContainer">
-                        <label class="selectLabel" for="Options">Several Options</label>
-                        <select is="emby-select" id="Options" name="Options" class="emby-select-withcolor emby-select">
-                            <option id="optOneOption" value="OneOption">One Option</option>
-                            <option id="optAnotherOption" value="AnotherOption">Another Option</option>
-                        </select>
+                <h1>VOE Downloader</h1>
+                <p>VOE-Links als Video-Dateien auf dem Jellyfin-Server speichern. Downloads werden serverseitig ausgeführt.</p>
+                <form id="VoeDlConfigForm">
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="DownloadPath">Download-Verzeichnis</label>
+                        <input id="DownloadPath" name="DownloadPath" type="text" is="emby-input" />
+                        <div class="fieldDescription">Absoluter Pfad auf dem Jellyfin-Server, idealerweise ein Ordner einer Medienbibliothek. Leer lassen verwendet den Plugin-Datenordner.</div>
                     </div>
                     <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="AnInteger">An Integer</label>
-                        <input id="AnInteger" name="AnInteger" type="number" is="emby-input" min="0" />
-                        <div class="fieldDescription">A Description</div>
-                    </div>
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label">
-                            <input id="TrueFalseSetting" name="TrueFalseCheckBox" type="checkbox" is="emby-checkbox" />
-                            <span>A Checkbox</span>
-                        </label>
-                    </div>
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="AString">A String</label>
-                        <input id="AString" name="AString" type="text" is="emby-input" />
-                        <div class="fieldDescription">Another Description</div>
+                        <label class="inputLabel inputLabelUnfocused" for="FfmpegPath">FFmpeg-Pfad</label>
+                        <input id="FfmpegPath" name="FfmpegPath" type="text" is="emby-input" />
+                        <div class="fieldDescription">Programmname oder absoluter Pfad. Wird zum Zusammenführen von HLS-Streams verwendet.</div>
                     </div>
                     <div>
                         <button is="emby-button" type="submit" class="raised button-submit block emby-button">
-                            <span>Save</span>
+                            <span>Einstellungen speichern</span>
                         </button>
                     </div>
                 </form>
+
+                <h2>Download starten</h2>
+                <form id="VoeDlDownloadForm">
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="VoeUrl">VOE-URL</label>
+                        <input id="VoeUrl" name="VoeUrl" type="url" is="emby-input" required placeholder="https://voe.sx/..." />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="VoeTitle">Dateiname (optional)</label>
+                        <input id="VoeTitle" name="VoeTitle" type="text" is="emby-input" />
+                    </div>
+                    <button is="emby-button" type="submit" class="raised button-submit emby-button"><span>Download starten</span></button>
+                </form>
+
+                <h2>Downloads</h2>
+                <div id="VoeDlMessage" role="status"></div>
+                <div id="VoeDlJobs"></div>
+                <button id="VoeDlRefresh" is="emby-button" type="button" class="emby-button"><span>Aktualisieren</span></button>
+                <button id="VoeDlClear" is="emby-button" type="button" class="emby-button"><span>Abgeschlossene entfernen</span></button>
             </div>
         </div>
         <script type="text/javascript">
-            var TemplateConfig = {
-                pluginUniqueId: 'eb5d7894-8eef-4b36-aa6f-5d124e828ce1'
+            var VoeDlConfig = {
+                pluginUniqueId: 'd604b54d-6b83-4e95-a6b8-b2cc4a8b183a',
+                apiRoot: 'VoeDL/Downloads'
             };
 
-            document.querySelector('#TemplateConfigPage')
+            function voeDlApi(path, method, data) {
+                return ApiClient.ajax({
+                    type: method,
+                    url: ApiClient.getUrl(path),
+                    data: data === undefined ? undefined : JSON.stringify(data),
+                    contentType: 'application/json'
+                });
+            }
+
+            function renderVoeDlJobs(jobs) {
+                var target = document.querySelector('#VoeDlJobs');
+                target.innerHTML = '';
+                if (!jobs.length) {
+                    target.textContent = 'Noch keine Downloads.';
+                    return;
+                }
+
+                jobs.forEach(function (job) {
+                    var row = document.createElement('div');
+                    row.className = 'card padded';
+                    var title = document.createElement('strong');
+                    title.textContent = job.title || job.url;
+                    var status = document.createElement('div');
+                    status.textContent = job.status + (job.progressPercent == null ? '' : ' — ' + Math.floor(job.progressPercent) + '%');
+                    var detail = document.createElement('div');
+                    detail.textContent = job.message || '';
+                    row.appendChild(title);
+                    row.appendChild(status);
+                    row.appendChild(detail);
+                    if (job.status === 'Queued' || job.status === 'Running') {
+                        var cancel = document.createElement('button');
+                        cancel.type = 'button';
+                        cancel.className = 'emby-button';
+                        cancel.textContent = 'Abbrechen';
+                        cancel.addEventListener('click', function () {
+                            voeDlApi(VoeDlConfig.apiRoot + '/' + encodeURIComponent(job.id), 'DELETE')
+                                .then(loadVoeDlJobs)
+                                .catch(showVoeDlError);
+                        });
+                        row.appendChild(cancel);
+                    }
+                    target.appendChild(row);
+                });
+            }
+
+            function showVoeDlError(error) {
+                document.querySelector('#VoeDlMessage').textContent = error && error.message ? error.message : String(error);
+            }
+
+            function loadVoeDlJobs() {
+                return voeDlApi(VoeDlConfig.apiRoot, 'GET')
+                    .then(renderVoeDlJobs)
+                    .catch(showVoeDlError);
+            }
+
+            document.querySelector('#VoeDlPage')
                 .addEventListener('pageshow', function() {
                     Dashboard.showLoadingMsg();
-                    ApiClient.getPluginConfiguration(TemplateConfig.pluginUniqueId).then(function (config) {
-                        document.querySelector('#Options').value = config.Options;
-                        document.querySelector('#AnInteger').value = config.AnInteger;
-                        document.querySelector('#TrueFalseSetting').checked = config.TrueFalseSetting;
-                        document.querySelector('#AString').value = config.AString;
-                        Dashboard.hideLoadingMsg();
-                    });
+                    ApiClient.getPluginConfiguration(VoeDlConfig.pluginUniqueId)
+                        .then(function (config) {
+                            document.querySelector('#DownloadPath').value = config.DownloadPath || '';
+                            document.querySelector('#FfmpegPath').value = config.FfmpegPath || 'ffmpeg';
+                            return loadVoeDlJobs();
+                        })
+                        .then(function () { Dashboard.hideLoadingMsg(); })
+                        .catch(function (error) { Dashboard.hideLoadingMsg(); showVoeDlError(error); });
                 });
 
-            document.querySelector('#TemplateConfigForm')
+            document.querySelector('#VoeDlConfigForm')
                 .addEventListener('submit', function(e) {
                 Dashboard.showLoadingMsg();
-                ApiClient.getPluginConfiguration(TemplateConfig.pluginUniqueId).then(function (config) {
-                    config.Options = document.querySelector('#Options').value;
-                    config.AnInteger = document.querySelector('#AnInteger').value;
-                    config.TrueFalseSetting = document.querySelector('#TrueFalseSetting').checked;
-                    config.AString = document.querySelector('#AString').value;
-                    ApiClient.updatePluginConfiguration(TemplateConfig.pluginUniqueId, config).then(function (result) {
+                ApiClient.getPluginConfiguration(VoeDlConfig.pluginUniqueId).then(function (config) {
+                    config.DownloadPath = document.querySelector('#DownloadPath').value.trim();
+                    config.FfmpegPath = document.querySelector('#FfmpegPath').value.trim() || 'ffmpeg';
+                    ApiClient.updatePluginConfiguration(VoeDlConfig.pluginUniqueId, config).then(function (result) {
                         Dashboard.processPluginConfigurationUpdateResult(result);
-                    });
-                });
+                    }).catch(function (error) { Dashboard.hideLoadingMsg(); showVoeDlError(error); });
+                }).catch(function (error) { Dashboard.hideLoadingMsg(); showVoeDlError(error); });
 
                 e.preventDefault();
                 return false;
             });
+
+            document.querySelector('#VoeDlDownloadForm').addEventListener('submit', function(e) {
+                e.preventDefault();
+                var url = document.querySelector('#VoeUrl').value.trim();
+                var title = document.querySelector('#VoeTitle').value.trim();
+                voeDlApi(VoeDlConfig.apiRoot, 'POST', { url: url, title: title || null })
+                    .then(function () {
+                        document.querySelector('#VoeUrl').value = '';
+                        document.querySelector('#VoeTitle').value = '';
+                        document.querySelector('#VoeDlMessage').textContent = 'Download wurde zur Warteschlange hinzugefügt.';
+                        return loadVoeDlJobs();
+                    })
+                    .catch(showVoeDlError);
+            });
+
+            document.querySelector('#VoeDlRefresh').addEventListener('click', loadVoeDlJobs);
+            document.querySelector('#VoeDlClear').addEventListener('click', function() {
+                voeDlApi(VoeDlConfig.apiRoot + '/Inactive', 'DELETE')
+                    .then(loadVoeDlJobs)
+                    .catch(showVoeDlError);
+            });
+
+            setInterval(loadVoeDlJobs, 5000);
         </script>
     </div>
 </body>

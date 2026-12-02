@@ -2,7 +2,8 @@
 
   <PropertyGroup>
     <TargetFramework>net9.0</TargetFramework>
-    <RootNamespace>Jellyfin.Plugin.Template</RootNamespace>
+    <RootNamespace>Jellyfin.Plugin.VoeDl</RootNamespace>
+    <AssemblyName>Jellyfin.Plugin.VoeDl</AssemblyName>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Nullable>enable</Nullable>
@@ -10,6 +11,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="AngleSharp" Version="1.11.0" />
     <PackageReference Include="Jellyfin.Controller" Version="10.11.5" >
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
