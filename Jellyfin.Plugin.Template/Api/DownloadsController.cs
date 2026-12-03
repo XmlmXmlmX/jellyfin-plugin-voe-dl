@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using Jellyfin.Plugin.VoeDl.Models;
 using Jellyfin.Plugin.VoeDl.Services;
 using MediaBrowser.Common.Api;
@@ -70,6 +71,12 @@ public sealed class DownloadsController : ControllerBase
         {
             mediaType = DownloadMediaType.Series;
         }
+        else if (destinationId.StartsWith("Library:", StringComparison.OrdinalIgnoreCase)
+            && TryNormalizeLibraryDestinationId(destinationId, out var libraryDestinationId))
+        {
+            destinationId = libraryDestinationId;
+            mediaType = DownloadMediaType.Library;
+        }
         else if (destinationId.StartsWith("Custom:", StringComparison.OrdinalIgnoreCase)
             && Guid.TryParse(destinationId["Custom:".Length..], out var customPathId))
         {
@@ -112,5 +119,25 @@ public sealed class DownloadsController : ControllerBase
     {
         _downloadQueue.ClearInactive();
         return NoContent();
+    }
+
+    private static bool TryNormalizeLibraryDestinationId(string destinationId, out string normalizedId)
+    {
+        normalizedId = string.Empty;
+        var parts = destinationId["Library:".Length..].Split(':');
+        if (parts.Length != 2
+            || !Guid.TryParse(parts[0], out var libraryId)
+            || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var locationIndex)
+            || locationIndex < 0)
+        {
+            return false;
+        }
+
+        normalizedId = string.Concat(
+            "Library:",
+            libraryId.ToString("D"),
+            ":",
+            locationIndex.ToString(CultureInfo.InvariantCulture));
+        return true;
     }
 }

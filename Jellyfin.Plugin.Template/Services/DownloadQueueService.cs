@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -8,7 +9,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.VoeDl.Configuration;
 using Jellyfin.Plugin.VoeDl.Models;
+using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.MediaEncoding;
+using MediaBrowser.Model.Entities;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.VoeDl.Services;
@@ -23,6 +26,7 @@ public sealed class DownloadQueueService : IDisposable
 
     private readonly ConcurrentDictionary<Guid, DownloadJob> _jobs = new();
     private readonly SemaphoreSlim _downloadSlot = new(1, 1);
+    private readonly ILibraryManager _libraryManager;
     private readonly VoeSourceResolver _resolver;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IMediaEncoder _mediaEncoder;
@@ -31,16 +35,19 @@ public sealed class DownloadQueueService : IDisposable
     /// <summary>
     /// Initializes a new instance of the <see cref="DownloadQueueService"/> class.
     /// </summary>
+    /// <param name="libraryManager">Jellyfin's configured libraries.</param>
     /// <param name="resolver">The VOE source resolver.</param>
     /// <param name="httpClientFactory">The HTTP client factory.</param>
     /// <param name="mediaEncoder">Jellyfin's media encoder and configured FFmpeg path.</param>
     /// <param name="logger">The logger.</param>
     public DownloadQueueService(
+        ILibraryManager libraryManager,
         VoeSourceResolver resolver,
         IHttpClientFactory httpClientFactory,
         IMediaEncoder mediaEncoder,
         ILogger<DownloadQueueService> logger)
     {
+        _libraryManager = libraryManager;
         _resolver = resolver;
         _httpClientFactory = httpClientFactory;
         _mediaEncoder = mediaEncoder;
@@ -194,30 +201,39 @@ public sealed class DownloadQueueService : IDisposable
         }
     }
 
-    private static (string Name, string Path, bool CreateTitleSubfolder) ResolveDownloadDestination(
+    private (string Name, string Path, bool CreateTitleSubfolder) ResolveDownloadDestination(
         string destinationId,
         DownloadMediaType mediaType)
     {
         var configuration = Plugin.Instance?.Configuration
             ?? throw new InvalidOperationException("The plugin configuration is unavailable.");
-        string destinationName;
-        string? configuredPath;
-        var createTitleSubfolder = false;
+        if (mediaType == DownloadMediaType.Library
+            && TryParseLibraryDestinationId(destinationId, out var libraryId, out var locationIndex))
+        {
+            var library = _libraryManager.GetVirtualFolders()
+                .FirstOrDefault(folder => Guid.TryParse(folder.ItemId, out var itemId) && itemId == libraryId)
+                ?? throw new InvalidOperationException("The selected Jellyfin library no longer exists.");
+            return ResolveLibraryLocation(library, locationIndex, configuration);
+        }
 
-        if (mediaType == DownloadMediaType.Movie
-            && string.Equals(destinationId, nameof(DownloadMediaType.Movie), StringComparison.OrdinalIgnoreCase))
+        if (mediaType is DownloadMediaType.Movie or DownloadMediaType.Series)
         {
-            destinationName = "Movies";
-            configuredPath = configuration.MovieDownloadPath;
-            createTitleSubfolder = configuration.CreateMovieSubfolder;
+            if (!string.Equals(destinationId, mediaType.ToString(), StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("The selected download destination is invalid.");
+            }
+
+            var collectionType = mediaType == DownloadMediaType.Movie ? "movies" : "tvshows";
+            var library = _libraryManager.GetVirtualFolders()
+                .FirstOrDefault(folder => string.Equals(
+                    folder.CollectionType?.ToString(),
+                    collectionType,
+                    StringComparison.OrdinalIgnoreCase))
+                ?? throw new InvalidOperationException($"No Jellyfin {mediaType.ToString().ToLowerInvariant()} library is configured.");
+            return ResolveLibraryLocation(library, 0, configuration);
         }
-        else if (mediaType == DownloadMediaType.Series
-            && string.Equals(destinationId, nameof(DownloadMediaType.Series), StringComparison.OrdinalIgnoreCase))
-        {
-            destinationName = "Series";
-            configuredPath = configuration.SeriesDownloadPath;
-        }
-        else if (mediaType == DownloadMediaType.Custom
+
+        if (mediaType == DownloadMediaType.Custom
             && destinationId.StartsWith("Custom:", StringComparison.OrdinalIgnoreCase)
             && Guid.TryParse(destinationId["Custom:".Length..], out var customPathId))
         {
@@ -228,48 +244,75 @@ public sealed class DownloadQueueService : IDisposable
                 throw new InvalidOperationException("The selected custom download destination no longer exists.");
             }
 
-            destinationName = customPath.Name.Trim();
-            configuredPath = customPath.Path;
-            if (string.IsNullOrWhiteSpace(configuredPath))
+            if (string.IsNullOrWhiteSpace(customPath.Path))
             {
-                throw new InvalidOperationException($"Set a folder for the '{destinationName}' destination in plugin settings.");
-            }
-        }
-        else
-        {
-            throw new InvalidOperationException("The selected download destination is invalid.");
-        }
-
-        if ((mediaType is DownloadMediaType.Movie or DownloadMediaType.Series)
-            && string.IsNullOrWhiteSpace(configuredPath))
-        {
-            configuredPath = configuration.DownloadPath;
-        }
-
-        if (!string.IsNullOrWhiteSpace(configuredPath))
-        {
-            if (!Path.IsPathFullyQualified(configuredPath))
-            {
-                throw new InvalidOperationException("The download directory must be an absolute path.");
+                throw new InvalidOperationException($"Set a folder for the '{customPath.Name.Trim()}' destination in plugin settings.");
             }
 
-            try
-            {
-                return (destinationName, Path.GetFullPath(configuredPath), createTitleSubfolder);
-            }
-            catch (Exception exception) when (exception is ArgumentException or IOException or NotSupportedException)
-            {
-                throw new InvalidOperationException("The configured download directory path is invalid.", exception);
-            }
+            return CreateDestination(customPath.Name.Trim(), customPath.Path, createTitleSubfolder: false);
         }
 
-        var pluginDataPath = Plugin.Instance?.DataFolderPath;
-        if (string.IsNullOrWhiteSpace(pluginDataPath))
+        throw new InvalidOperationException("The selected download destination is invalid.");
+    }
+
+    private static (string Name, string Path, bool CreateTitleSubfolder) ResolveLibraryLocation(
+        VirtualFolderInfo library,
+        int locationIndex,
+        PluginConfiguration configuration)
+    {
+        if (locationIndex < 0 || library.Locations is null || locationIndex >= library.Locations.Length)
         {
-            throw new InvalidOperationException("The plugin data directory is unavailable.");
+            throw new InvalidOperationException("The selected folder is no longer configured in the Jellyfin library.");
         }
 
-        return (destinationName, Path.Combine(pluginDataPath, "downloads"), createTitleSubfolder);
+        var path = library.Locations[locationIndex];
+        var name = library.Locations.Length > 1
+            ? $"{library.Name} ({path})"
+            : library.Name;
+        var createTitleSubfolder = configuration.CreateMovieSubfolder
+            && string.Equals(library.CollectionType?.ToString(), "movies", StringComparison.OrdinalIgnoreCase);
+        return CreateDestination(name, path, createTitleSubfolder);
+    }
+
+    private static (string Name, string Path, bool CreateTitleSubfolder) CreateDestination(
+        string destinationName,
+        string? configuredPath,
+        bool createTitleSubfolder)
+    {
+        if (string.IsNullOrWhiteSpace(configuredPath))
+        {
+            throw new InvalidOperationException("The selected download destination has no folder configured.");
+        }
+
+        if (!Path.IsPathFullyQualified(configuredPath))
+        {
+            throw new InvalidOperationException("The download directory must be an absolute path.");
+        }
+
+        try
+        {
+            return (destinationName, Path.GetFullPath(configuredPath), createTitleSubfolder);
+        }
+        catch (Exception exception) when (exception is ArgumentException or IOException or NotSupportedException)
+        {
+            throw new InvalidOperationException("The configured download directory path is invalid.", exception);
+        }
+    }
+
+    private static bool TryParseLibraryDestinationId(string destinationId, out Guid libraryId, out int locationIndex)
+    {
+        libraryId = Guid.Empty;
+        locationIndex = -1;
+        if (!destinationId.StartsWith("Library:", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var parts = destinationId["Library:".Length..].Split(':');
+        return parts.Length == 2
+            && Guid.TryParse(parts[0], out libraryId)
+            && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out locationIndex)
+            && locationIndex >= 0;
     }
 
     private async Task DownloadFileAsync(ResolvedVoeSource source, string destinationPath, DownloadJob job)

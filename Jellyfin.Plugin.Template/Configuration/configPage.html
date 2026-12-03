@@ -26,11 +26,10 @@
                     <form id="VoeDlDownloadForm">
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="DownloadDestination">Download destination</label>
-                            <select id="DownloadDestination" name="DownloadDestination" is="emby-select">
-                                <option value="Movie">Movies</option>
-                                <option value="Series">Series</option>
+                            <select id="DownloadDestination" name="DownloadDestination" is="emby-select" required>
+                                <option value="">Loading Jellyfin libraries...</option>
                             </select>
-                            <div class="fieldDescription">Choose a built-in or custom destination configured in Settings.</div>
+                            <div class="fieldDescription">Choose a Jellyfin library folder or a custom destination configured in Settings.</div>
                         </div>
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="VoeUrl">VOE URL</label>
@@ -50,34 +49,11 @@
                 </section>
                 <section id="VoeDlSettingsPanel" class="tabContent" role="tabpanel" aria-labelledby="VoeDlSettingsTab" data-voe-panel="settings" hidden>
                     <form id="VoeDlConfigForm">
-                        <h2>Path settings</h2>
-                        <p>Choose the standard destinations for movies and series, and add named destinations for other folders.</p>
-                        <div class="inputContainer">
-                            <label class="inputLabel inputLabelUnfocused" for="MovieDownloadPath">Movies folder</label>
-                            <div style="display:flex;align-items:center;gap:.5em;">
-                                <input id="MovieDownloadPath" name="MovieDownloadPath" type="text" is="emby-input" style="flex:1;" />
-                                <button is="emby-button" type="button" class="emby-button raised" data-path-input="MovieDownloadPath" data-path-header="Select the movies folder" aria-label="Browse for movies folder" title="Browse folders"><span class="material-icons folder" aria-hidden="true"></span></button>
-                            </div>
-                            <div class="fieldDescription">Folder used by the Movies destination. Leave blank to use the fallback folder.</div>
-                        </div>
-                        <div class="inputContainer">
-                            <label class="inputLabel inputLabelUnfocused" for="SeriesDownloadPath">Series folder</label>
-                            <div style="display:flex;align-items:center;gap:.5em;">
-                                <input id="SeriesDownloadPath" name="SeriesDownloadPath" type="text" is="emby-input" style="flex:1;" />
-                                <button is="emby-button" type="button" class="emby-button raised" data-path-input="SeriesDownloadPath" data-path-header="Select the series folder" aria-label="Browse for series folder" title="Browse folders"><span class="material-icons folder" aria-hidden="true"></span></button>
-                            </div>
-                            <div class="fieldDescription">Folder used by the Series destination. Leave blank to use the fallback folder.</div>
-                        </div>
-                        <div class="inputContainer">
-                            <label class="inputLabel inputLabelUnfocused" for="DownloadPath">Fallback download path</label>
-                            <div style="display:flex;align-items:center;gap:.5em;">
-                                <input id="DownloadPath" name="DownloadPath" type="text" is="emby-input" style="flex:1;" />
-                                <button is="emby-button" type="button" class="emby-button raised" data-path-input="DownloadPath" data-path-header="Select the fallback folder" aria-label="Browse for fallback folder" title="Browse folders"><span class="material-icons folder" aria-hidden="true"></span></button>
-                            </div>
-                            <div class="fieldDescription">Fallback used when the selected destination has no specific path. Leave blank to use the plugin data directory.</div>
-                        </div>
+                        <h2>Jellyfin libraries</h2>
+                        <p>Configured library folders are automatically available as download destinations. Manage libraries in Jellyfin to change these paths.</p>
+                        <div id="VoeDlLibraries" role="status">Loading Jellyfin libraries...</div>
                         <h2>Custom destinations</h2>
-                        <p>Add named folders here; save settings to make them available in the download destination list.</p>
+                        <p>Add named folders here as additional download destinations.</p>
                         <div id="CustomDownloadPaths"></div>
                         <button id="AddCustomDownloadPath" is="emby-button" type="button" class="emby-button raised"><span>Add custom destination</span></button>
                         <label class="emby-checkbox-label">
@@ -101,7 +77,13 @@
                 pluginUniqueId: 'd604b54d-6b83-4e95-a6b8-b2cc4a8b183a',
                 apiRoot: 'VoeDL/Downloads'
             };
+            var jellyfinLibraries = [];
             var customDownloadPaths = [];
+
+            function getLibraryProperty(library, propertyName) {
+                var camelCaseName = propertyName.charAt(0).toLowerCase() + propertyName.slice(1);
+                return library[propertyName] === undefined ? library[camelCaseName] : library[propertyName];
+            }
 
             function createCustomPathId() {
                 return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(character) {
@@ -111,19 +93,70 @@
                 });
             }
 
+            function getLibraryDestinations() {
+                var destinations = [];
+                jellyfinLibraries.forEach(function(library) {
+                    var libraryId = getLibraryProperty(library, 'ItemId');
+                    var libraryName = getLibraryProperty(library, 'Name');
+                    var locations = getLibraryProperty(library, 'Locations');
+                    if (!libraryId || !libraryName || !Array.isArray(locations)) {
+                        return;
+                    }
+
+                    locations.forEach(function(path, index) {
+                        if (typeof path !== 'string' || !path.trim()) {
+                            return;
+                        }
+
+                        destinations.push({
+                            id: 'Library:' + libraryId + ':' + index,
+                            name: libraryName,
+                            path: path,
+                            label: locations.length > 1 ? libraryName + ' (' + path + ')' : libraryName
+                        });
+                    });
+                });
+                return destinations;
+            }
+
+            function renderJellyfinLibraries(error) {
+                var container = document.querySelector('#VoeDlLibraries');
+                container.innerHTML = '';
+                if (error) {
+                    container.textContent = 'Could not load Jellyfin libraries: ' + (error.message || String(error));
+                    return;
+                }
+
+                if (!jellyfinLibraries.length) {
+                    container.textContent = 'No Jellyfin libraries found. Add a library in Jellyfin or configure a custom destination.';
+                    return;
+                }
+
+                var list = document.createElement('ul');
+                jellyfinLibraries.forEach(function(library) {
+                    var name = getLibraryProperty(library, 'Name') || 'Unnamed library';
+                    var locations = getLibraryProperty(library, 'Locations');
+                    var entry = document.createElement('li');
+                    entry.textContent = name + ': ' + (Array.isArray(locations) && locations.length
+                        ? locations.join(', ')
+                        : 'No folders configured');
+                    list.appendChild(entry);
+                });
+                container.appendChild(list);
+            }
+
             function renderDownloadDestinations() {
                 var select = document.querySelector('#DownloadDestination');
-                var selectedValue = select.value || 'Movie';
+                var selectedValue = select.value;
+                var availableValues = [];
                 select.innerHTML = '';
 
-                [
-                    { value: 'Movie', label: 'Movies' },
-                    { value: 'Series', label: 'Series' }
-                ].forEach(function(destination) {
+                getLibraryDestinations().forEach(function(destination) {
                     var option = document.createElement('option');
-                    option.value = destination.value;
+                    option.value = destination.id;
                     option.textContent = destination.label;
                     select.appendChild(option);
+                    availableValues.push(option.value);
                 });
 
                 customDownloadPaths.forEach(function(destination) {
@@ -135,11 +168,41 @@
                     option.value = 'Custom:' + destination.Id;
                     option.textContent = destination.Name.trim();
                     select.appendChild(option);
+                    availableValues.push(option.value);
                 });
 
-                select.value = Array.prototype.some.call(select.options, function(option) {
-                    return option.value === selectedValue;
-                }) ? selectedValue : 'Movie';
+                if (!availableValues.length) {
+                    var emptyOption = document.createElement('option');
+                    emptyOption.value = '';
+                    emptyOption.textContent = 'No download destinations available';
+                    emptyOption.disabled = true;
+                    select.appendChild(emptyOption);
+                    return;
+                }
+
+                select.value = availableValues.indexOf(selectedValue) >= 0
+                    ? selectedValue
+                    : availableValues[0];
+            }
+
+            function loadJellyfinLibraries() {
+                return ApiClient.ajax({
+                    type: 'GET',
+                    url: ApiClient.getUrl('Library/VirtualFolders')
+                }).then(function(libraries) {
+                    if (!Array.isArray(libraries)) {
+                        throw new Error('Jellyfin returned an invalid library list.');
+                    }
+
+                    jellyfinLibraries = libraries;
+                    renderJellyfinLibraries();
+                    renderDownloadDestinations();
+                }).catch(function(error) {
+                    jellyfinLibraries = [];
+                    renderJellyfinLibraries(error);
+                    renderDownloadDestinations();
+                    return Promise.reject(error);
+                });
             }
 
             function selectDirectory(input, header) {
@@ -363,10 +426,7 @@
                     activateVoeTab(selectedTab ? selectedTab.getAttribute('data-voe-tab') : 'downloads', false);
                     Dashboard.showLoadingMsg();
                     ApiClient.getPluginConfiguration(VoeDlConfig.pluginUniqueId)
-                        .then(function (config) {
-                            document.querySelector('#DownloadPath').value = config.DownloadPath || '';
-                            document.querySelector('#MovieDownloadPath').value = config.MovieDownloadPath || '';
-                            document.querySelector('#SeriesDownloadPath').value = config.SeriesDownloadPath || '';
+                        .then(function(config) {
                             document.querySelector('#CreateMovieSubfolder').checked = !!config.CreateMovieSubfolder;
                             customDownloadPaths = Array.isArray(config.CustomDownloadPaths)
                                 ? config.CustomDownloadPaths.map(function(destination) {
@@ -377,10 +437,16 @@
                                     };
                                 })
                                 : [];
-                            renderCustomDownloadPaths();
                             var ffmpegPath = (config.FfmpegPath || '').trim();
                             document.querySelector('#FfmpegPath').value = ffmpegPath.toLowerCase() === 'ffmpeg' ? '' : ffmpegPath;
-                            return loadVoeDlJobs();
+                            return loadJellyfinLibraries()
+                                .catch(function(error) {
+                                    showVoeDlError(error);
+                                })
+                                .then(function() {
+                                    renderCustomDownloadPaths();
+                                    return loadVoeDlJobs();
+                                });
                         })
                         .then(function () { Dashboard.hideLoadingMsg(); })
                         .catch(function (error) { Dashboard.hideLoadingMsg(); showVoeDlError(error); });
@@ -390,9 +456,6 @@
                 .addEventListener('submit', function(e) {
                 Dashboard.showLoadingMsg();
                 ApiClient.getPluginConfiguration(VoeDlConfig.pluginUniqueId).then(function (config) {
-                    config.DownloadPath = document.querySelector('#DownloadPath').value.trim();
-                    config.MovieDownloadPath = document.querySelector('#MovieDownloadPath').value.trim();
-                    config.SeriesDownloadPath = document.querySelector('#SeriesDownloadPath').value.trim();
                     config.CustomDownloadPaths = customDownloadPaths.map(function(destination) {
                         return {
                             Id: destination.Id,

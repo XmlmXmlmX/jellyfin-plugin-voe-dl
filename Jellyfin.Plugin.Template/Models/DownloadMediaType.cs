@@ -18,5 +18,10 @@ public enum DownloadMediaType
     /// <summary>
     /// A custom download destination.
     /// </summary>
-    Custom
+    Custom,
+
+    /// <summary>
+    /// A location in a Jellyfin library.
+    /// </summary>
+    Library
 }

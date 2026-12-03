@@ -169,9 +169,6 @@ var mockRuntime = function() {
     'use strict';
 
     var config = {
-        DownloadPath: '/media/downloads',
-        MovieDownloadPath: '/media/movies',
-        SeriesDownloadPath: '/media/series',
         CreateMovieSubfolder: false,
         FfmpegPath: '',
         CustomDownloadPaths: [
@@ -182,11 +179,26 @@ var mockRuntime = function() {
             }
         ]
     };
+    var libraries = [
+        {
+            ItemId: '35a06d13-f59c-4c8e-9af7-19d6fb8f3201',
+            Name: 'Movies',
+            CollectionType: 'movies',
+            Locations: ['/media/movies', '/media/classics']
+        },
+        {
+            ItemId: 'e0d06722-2810-4d12-8d0b-a8c0c31874b9',
+            Name: 'Series',
+            CollectionType: 'tvshows',
+            Locations: ['/media/series']
+        }
+    ];
     var jobs = [];
     var directories = {
         '/': ['media', 'tmp'],
-        '/media': ['archive', 'downloads', 'movies', 'series'],
+        '/media': ['archive', 'classics', 'downloads', 'movies', 'series'],
         '/media/archive': [],
+        '/media/classics': [],
         '/media/downloads': [],
         '/media/movies': ['Action', 'Drama'],
         '/media/series': ['Comedy', 'Documentary'],
@@ -208,6 +220,19 @@ var mockRuntime = function() {
 
         if (destinationId === 'Series') {
             return 'Series';
+        }
+
+        var libraryParts = destinationId.split(':');
+        if (libraryParts[0] === 'Library') {
+            var library = libraries.find(function(candidate) {
+                return candidate.ItemId.toLowerCase() === libraryParts[1].toLowerCase();
+            });
+            var locationIndex = Number(libraryParts[2]);
+            if (library && library.Locations[locationIndex]) {
+                return library.Locations.length > 1
+                    ? library.Name + ' (' + library.Locations[locationIndex] + ')'
+                    : library.Name;
+            }
         }
 
         var id = destinationId.replace(/^Custom:/, '');
@@ -319,6 +344,10 @@ var mockRuntime = function() {
         ajax: function(request) {
             var method = request.type.toUpperCase();
             if (method === 'GET') {
+                if (request.url === 'Library/VirtualFolders') {
+                    return Promise.resolve(clone(libraries));
+                }
+
                 return Promise.resolve(clone(jobs));
             }
             if (method === 'POST') {

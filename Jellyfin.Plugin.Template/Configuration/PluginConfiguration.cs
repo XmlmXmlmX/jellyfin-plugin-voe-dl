@@ -10,21 +10,6 @@ namespace Jellyfin.Plugin.VoeDl.Configuration;
 public class PluginConfiguration : BasePluginConfiguration
 {
     /// <summary>
-    /// Gets or sets the fallback directory for downloads without a media type path.
-    /// </summary>
-    public string DownloadPath { get; set; } = string.Empty;
-
-    /// <summary>
-    /// Gets or sets the default directory for movie downloads.
-    /// </summary>
-    public string MovieDownloadPath { get; set; } = string.Empty;
-
-    /// <summary>
-    /// Gets or sets the default directory for series downloads.
-    /// </summary>
-    public string SeriesDownloadPath { get; set; } = string.Empty;
-
-    /// <summary>
     /// Gets or sets additional named download destinations.
     /// </summary>
     [SuppressMessage("Usage", "CA2227:Collection properties should be read only", Justification = "Jellyfin configuration deserialization requires a public setter.")]

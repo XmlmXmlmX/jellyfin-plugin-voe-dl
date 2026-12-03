@@ -1,6 +1,6 @@
 # Local plugin UI mock
 
-This preview loads the actual embedded plugin configuration page and provides mock Jellyfin dashboard APIs, an in-memory queue, and a simulated folder picker. It also injects the configured dark and Nebula theme stylesheets into the preview iframe, so an internet connection is required to see those themes. It does not connect to Jellyfin or download videos.
+This preview loads the actual embedded plugin configuration page and provides mock Jellyfin dashboard APIs, sample libraries (including one with multiple folders), an in-memory queue, and a simulated folder picker. It also injects the configured dark and Nebula theme stylesheets into the preview iframe, so an internet connection is required to see those themes. It does not connect to Jellyfin or download videos.
 
 From the repository root, start a local static server:
 
