@@ -9,6 +9,8 @@ namespace Jellyfin.Plugin.VoeDl.Models;
 public sealed class DownloadJob : IDisposable
 {
     private readonly CancellationTokenSource _cancellation = new();
+    private readonly object _stateLock = new();
+    private bool _cancellationDisposed;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DownloadJob"/> class.
@@ -118,7 +120,16 @@ public sealed class DownloadJob : IDisposable
     /// <summary>
     /// Gets a value indicating whether the job is in a terminal state.
     /// </summary>
-    public bool IsInactive => Status is "Completed" or "Failed" or "Cancelled";
+    public bool IsInactive
+    {
+        get
+        {
+            lock (_stateLock)
+            {
+                return Status is "Completed" or "Failed" or "Cancelled";
+            }
+        }
+    }
 
     /// <summary>
     /// Marks the job as running unless it has already been cancelled.
@@ -126,13 +137,16 @@ public sealed class DownloadJob : IDisposable
     /// <returns>True when the job can run.</returns>
     public bool TryStart()
     {
-        if (_cancellation.IsCancellationRequested)
+        lock (_stateLock)
         {
-            return false;
-        }
+            if (Status != "Queued" || _cancellation.IsCancellationRequested || _cancellationDisposed)
+            {
+                return false;
+            }
 
-        Status = "Running";
-        return true;
+            Status = "Running";
+            return true;
+        }
     }
 
     /// <summary>
@@ -141,15 +155,18 @@ public sealed class DownloadJob : IDisposable
     /// <returns>True if cancellation was requested.</returns>
     public bool Cancel()
     {
-        if (IsInactive)
+        lock (_stateLock)
         {
-            return false;
-        }
+            if (_cancellationDisposed || Status is "Completed" or "Failed" or "Cancelled")
+            {
+                return false;
+            }
 
-        Status = "Cancelled";
-        Message = "Download cancelled.";
-        _cancellation.Cancel();
-        return true;
+            Status = "Cancelled";
+            Message = "Download cancelled.";
+            _cancellation.Cancel();
+            return true;
+        }
     }
 
     /// <summary>
@@ -157,9 +174,17 @@ public sealed class DownloadJob : IDisposable
     /// </summary>
     public void Complete()
     {
-        Status = "Completed";
-        ProgressPercent = 100;
-        Message = "Download completed.";
+        lock (_stateLock)
+        {
+            if (Status != "Running")
+            {
+                return;
+            }
+
+            Status = "Completed";
+            ProgressPercent = 100;
+            Message = "Download completed.";
+        }
     }
 
     /// <summary>
@@ -168,33 +193,77 @@ public sealed class DownloadJob : IDisposable
     /// <param name="message">The failure reason.</param>
     public void Fail(string message)
     {
-        Status = "Failed";
-        Message = message;
+        lock (_stateLock)
+        {
+            if (Status != "Running")
+            {
+                return;
+            }
+
+            Status = "Failed";
+            Message = message;
+        }
     }
 
     /// <summary>
     /// Sets the display title.
     /// </summary>
     /// <param name="title">The title.</param>
-    public void SetTitle(string title) => Title = title;
+    public void SetTitle(string title)
+    {
+        lock (_stateLock)
+        {
+            if (Status == "Running")
+            {
+                Title = title;
+            }
+        }
+    }
 
     /// <summary>
     /// Sets the current message.
     /// </summary>
     /// <param name="message">The message.</param>
-    public void SetMessage(string message) => Message = message;
+    public void SetMessage(string message)
+    {
+        lock (_stateLock)
+        {
+            if (Status == "Running")
+            {
+                Message = message;
+            }
+        }
+    }
 
     /// <summary>
     /// Sets download progress.
     /// </summary>
     /// <param name="progressPercent">The percentage or null when unknown.</param>
-    public void SetProgress(double? progressPercent) => ProgressPercent = progressPercent;
+    public void SetProgress(double? progressPercent)
+    {
+        lock (_stateLock)
+        {
+            if (Status == "Running")
+            {
+                ProgressPercent = progressPercent;
+            }
+        }
+    }
 
     /// <summary>
     /// Sets the resulting output file.
     /// </summary>
     /// <param name="filePath">The output path.</param>
-    public void SetFilePath(string filePath) => FilePath = filePath;
+    public void SetFilePath(string filePath)
+    {
+        lock (_stateLock)
+        {
+            if (Status == "Running")
+            {
+                FilePath = filePath;
+            }
+        }
+    }
 
     /// <summary>
     /// Releases the cancellation token source.
@@ -202,7 +271,17 @@ public sealed class DownloadJob : IDisposable
     public void DisposeCancellation() => Dispose();
 
     /// <inheritdoc />
-    public void Dispose() => _cancellation.Dispose();
+    public void Dispose()
+    {
+        lock (_stateLock)
+        {
+            if (!_cancellationDisposed)
+            {
+                _cancellation.Dispose();
+                _cancellationDisposed = true;
+            }
+        }
+    }
 
     /// <summary>
     /// Creates an API-safe snapshot of the job.
@@ -210,18 +289,21 @@ public sealed class DownloadJob : IDisposable
     /// <returns>The job data transfer object.</returns>
     public DownloadJobDto ToDto()
     {
-        return new DownloadJobDto
+        lock (_stateLock)
         {
-            Id = Id,
-            Url = Url,
-            Title = Title ?? TitleOverride,
-            MediaType = MediaType.ToString(),
-            DestinationName = DestinationName,
-            Status = Status,
-            CreatedAt = CreatedAt,
-            ProgressPercent = ProgressPercent,
-            Message = Message,
-            FilePath = FilePath
-        };
+            return new DownloadJobDto
+            {
+                Id = Id,
+                Url = Url,
+                Title = Title ?? TitleOverride,
+                MediaType = MediaType.ToString(),
+                DestinationName = DestinationName,
+                Status = Status,
+                CreatedAt = CreatedAt,
+                ProgressPercent = ProgressPercent,
+                Message = Message,
+                FilePath = FilePath
+            };
+        }
     }
 }

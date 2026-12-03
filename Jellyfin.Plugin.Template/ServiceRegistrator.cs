@@ -21,5 +21,6 @@ public sealed class ServiceRegistrator : IPluginServiceRegistrator
                 AllowAutoRedirect = false
             });
         serviceCollection.AddSingleton<DownloadQueueService>();
+        serviceCollection.AddHostedService(provider => provider.GetRequiredService<DownloadQueueService>());
     }
 }

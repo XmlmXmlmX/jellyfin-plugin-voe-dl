@@ -10,9 +10,7 @@ The plugin is VOE-only. It does not provide YouTube or MediathekViewWeb download
 
 ## Current status
 
-The plugin configuration page and in-memory download queue are implemented. The Downloads tab can accept a URL, select a Jellyfin library folder or custom destination, and display queued jobs; the Settings tab configures custom destinations and FFmpeg.
-
-**Downloads are not currently executed.** The source resolver and download routines exist in the code, but no background worker or API action currently starts queued jobs. Submitted jobs therefore remain queued, and no video file is saved. Queue entries are also lost when Jellyfin restarts. This limitation must be addressed before the plugin can be used for actual downloads.
+The Downloads tab queues jobs for a background worker, which processes them one at a time. Direct media downloads use HTTP; HLS streams are remuxed through Jellyfin's configured FFmpeg. Jobs and status are kept in memory, so a Jellyfin restart interrupts active downloads and clears the queue. VOE can change its page formats, so supported page URLs should be verified against the current service.
 
 ## Compatibility
 
@@ -43,7 +41,7 @@ Open **Dashboard → Plugins → VOE Downloader** to configure:
 - **Movie title subfolders**: Optionally save downloads targeting a Movies library in a subfolder named after the video title.
 - **FFmpeg path**: Leave blank to use the FFmpeg path Jellyfin has selected for the server. Enter a path to override it manually. FFmpeg is not bundled with the plugin.
 
-The plugin page is split into **Downloads** and **Settings** tabs. Choose a Jellyfin library folder or a saved custom destination when adding a download. Choose directories writable by the Jellyfin service account and save settings before using a newly added custom destination. These settings are available in the dashboard, but downloads will not begin until queue processing is implemented.
+The plugin page is split into **Downloads** and **Settings** tabs. Choose a Jellyfin library folder or a saved custom destination when adding a download. Choose directories writable by the Jellyfin service account and save settings before using a newly added custom destination. Downloads start automatically after they are added to the queue.
 
 ## Build from source
 

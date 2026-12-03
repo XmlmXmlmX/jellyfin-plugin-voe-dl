@@ -6,12 +6,14 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Threading;
+using System.Threading.Channels;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.VoeDl.Configuration;
 using Jellyfin.Plugin.VoeDl.Models;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.MediaEncoding;
 using MediaBrowser.Model.Entities;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.VoeDl.Services;
@@ -19,13 +21,19 @@ namespace Jellyfin.Plugin.VoeDl.Services;
 /// <summary>
 /// Manages a single-worker download queue and the current download status.
 /// </summary>
-public sealed class DownloadQueueService : IDisposable
+public sealed class DownloadQueueService : BackgroundService
 {
     private const int BufferSize = 81_920;
+
     private static readonly char[] InvalidFilenameCharacters = ['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
 
     private readonly ConcurrentDictionary<Guid, DownloadJob> _jobs = new();
-    private readonly SemaphoreSlim _downloadSlot = new(1, 1);
+    private readonly Channel<DownloadJob> _pendingJobs = Channel.CreateUnbounded<DownloadJob>(new UnboundedChannelOptions
+    {
+        AllowSynchronousContinuations = false,
+        SingleReader = true
+    });
+
     private readonly ILibraryManager _libraryManager;
     private readonly VoeSourceResolver _resolver;
     private readonly IHttpClientFactory _httpClientFactory;
@@ -85,7 +93,19 @@ public sealed class DownloadQueueService : IDisposable
             mediaType,
             destination.Path,
             destination.CreateTitleSubfolder);
-        _jobs[job.Id] = job;
+        if (!_jobs.TryAdd(job.Id, job))
+        {
+            job.Dispose();
+            throw new InvalidOperationException("Could not create a unique download job.");
+        }
+
+        if (!_pendingJobs.Writer.TryWrite(job))
+        {
+            _jobs.TryRemove(job.Id, out _);
+            job.Dispose();
+            throw new InvalidOperationException("The download queue is shutting down and cannot accept new jobs.");
+        }
+
         return job;
     }
 
@@ -115,25 +135,32 @@ public sealed class DownloadQueueService : IDisposable
         }
     }
 
-    /// <summary>
-    /// Processes a job only when explicitly invoked by the authenticated download API.
-    /// </summary>
-    /// <param name="id">The download identifier.</param>
-    /// <param name="requestCancellationToken">The API request cancellation token.</param>
-    /// <returns>A task that completes when the download finishes.</returns>
-    public async Task ProcessAsync(Guid id, CancellationToken requestCancellationToken)
+    /// <inheritdoc />
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!_jobs.TryGetValue(id, out var job))
+        await foreach (var job in _pendingJobs.Reader.ReadAllAsync(stoppingToken).ConfigureAwait(false))
         {
-            throw new InvalidOperationException("Download not found.");
+            await ProcessAsync(job, stoppingToken).ConfigureAwait(false);
         }
+    }
 
-        using var requestCancellation = requestCancellationToken.Register(() => job.Cancel());
-        var acquiredSlot = false;
+    /// <inheritdoc />
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        await base.StopAsync(cancellationToken).ConfigureAwait(false);
+        _pendingJobs.Writer.TryComplete();
+        while (_pendingJobs.Reader.TryRead(out var job))
+        {
+            job.Cancel();
+            job.DisposeCancellation();
+        }
+    }
+
+    private async Task ProcessAsync(DownloadJob job, CancellationToken stoppingToken)
+    {
+        using var stoppingRegistration = stoppingToken.Register(() => job.Cancel());
         try
         {
-            await _downloadSlot.WaitAsync(job.CancellationToken).ConfigureAwait(false);
-            acquiredSlot = true;
             if (!job.TryStart())
             {
                 return;
@@ -153,11 +180,6 @@ public sealed class DownloadQueueService : IDisposable
         }
         finally
         {
-            if (acquiredSlot)
-            {
-                _downloadSlot.Release();
-            }
-
             job.DisposeCancellation();
         }
     }
@@ -449,11 +471,5 @@ public sealed class DownloadQueueService : IDisposable
         }
 
         return string.IsNullOrWhiteSpace(safeTitle) ? "voe-video" : safeTitle;
-    }
-
-    /// <inheritdoc />
-    public void Dispose()
-    {
-        _downloadSlot.Dispose();
     }
 }

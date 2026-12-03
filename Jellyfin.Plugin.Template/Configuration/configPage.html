@@ -9,7 +9,7 @@
         <div data-role="content">
             <div class="content-primary">
                 <h1>VOE Downloader</h1>
-                <p>Submit VOE URLs to the server-side download queue. Download processing is not currently enabled.</p>
+                <p>Submit VOE URLs to the server-side queue. Downloads start automatically and are processed one at a time.</p>
                 <div class="emby-tabs">
                     <div class="emby-tabs-slider" role="tablist" aria-label="VOE Downloader">
                         <button is="emby-button" type="button" class="emby-tab-button emby-tab-button-active" id="VoeDlDownloadsTab" role="tab" aria-selected="true" aria-controls="VoeDlDownloadsPanel" data-voe-tab="downloads">
@@ -79,6 +79,8 @@
             };
             var jellyfinLibraries = [];
             var customDownloadPaths = [];
+            var jobRefreshTimer = null;
+            var jobRefreshInProgress = false;
 
             function getLibraryProperty(library, propertyName) {
                 var camelCaseName = propertyName.charAt(0).toLowerCase() + propertyName.slice(1);
@@ -334,6 +336,10 @@
 
             function renderVoeDlJobs(jobs) {
                 var target = document.querySelector('#VoeDlJobs');
+                var hasActiveJobs = jobs.some(function(job) {
+                    return job.status === 'Queued' || job.status === 'Running';
+                });
+                updateJobRefreshTimer(hasActiveJobs);
                 target.innerHTML = '';
                 if (!jobs.length) {
                     target.textContent = 'No downloads yet.';
@@ -372,6 +378,27 @@
                 });
             }
 
+            function updateJobRefreshTimer(hasActiveJobs) {
+                if (hasActiveJobs && jobRefreshTimer === null) {
+                    jobRefreshTimer = window.setInterval(function() {
+                        if (jobRefreshInProgress || document.hidden) {
+                            return;
+                        }
+
+                        jobRefreshInProgress = true;
+                        loadVoeDlJobs().then(function() {
+                            jobRefreshInProgress = false;
+                        }, function(error) {
+                            jobRefreshInProgress = false;
+                            showVoeDlError(error);
+                        });
+                    }, 3000);
+                } else if (!hasActiveJobs && jobRefreshTimer !== null) {
+                    window.clearInterval(jobRefreshTimer);
+                    jobRefreshTimer = null;
+                }
+            }
+
             function showVoeDlError(error) {
                 document.querySelector('#VoeDlMessage').textContent = error && error.message ? error.message : String(error);
             }
@@ -381,6 +408,10 @@
                     .then(renderVoeDlJobs)
                     .catch(showVoeDlError);
             }
+
+            window.addEventListener('pagehide', function() {
+                updateJobRefreshTimer(false);
+            });
 
             function activateVoeTab(tabName, focusTab) {
                 document.querySelectorAll('[data-voe-tab]').forEach(function (tab) {
