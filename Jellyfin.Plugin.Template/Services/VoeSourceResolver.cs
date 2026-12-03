@@ -20,6 +20,10 @@ public sealed class VoeSourceResolver
 {
     private const int MaximumPageDepth = 5;
 
+    private static readonly string[] BaitVideoNames = ["BigBuckBunny", "Big_Buck_Bunny_1080_10s_5MB", "bbb.mp4"];
+
+    private static readonly string[] BaitHosts = ["test-videos.co.uk", "sample-videos.com", "commondatastorage.googleapis.com"];
+
     private static readonly string[] ObfuscationPatterns = ["@$", "^^", "~@", "%?", "*~", "!!", "#&"];
 
     private static readonly Regex MediaUrlRegex = new(
@@ -58,6 +62,11 @@ public sealed class VoeSourceResolver
         if (TryGetMediaType(inputUri, out var directType))
         {
             EnsureSafeUri(inputUri);
+            if (IsBaitSource(inputUri.AbsoluteUri))
+            {
+                throw new InvalidOperationException("The video URL matches a known sample video and was rejected.");
+            }
+
             var directTitle = Uri.UnescapeDataString(System.IO.Path.GetFileNameWithoutExtension(inputUri.AbsolutePath));
             return new ResolvedVoeSource(
                 inputUri,
@@ -103,52 +112,62 @@ public sealed class VoeSourceResolver
             EnsureSafeUri(redirectUri);
             if (TryGetMediaType(redirectUri, out var redirectMediaType))
             {
+                if (IsBaitSource(redirectUri.AbsoluteUri))
+                {
+                    throw new InvalidOperationException("The page resolved to a known sample video and was rejected.");
+                }
+
                 return new ResolvedVoeSource(redirectUri, redirectMediaType, title, GetReferrerUri(finalUri));
             }
 
             return await ResolvePageAsync(redirectUri, cancellationToken, pageDepth + 1).ConfigureAwait(false);
         }
 
-        var source = ExtractFromSources(pageHtml);
+        var source = FilterBaitSource(ExtractFromSources(pageHtml));
         if (source is null)
         {
-            source = ExtractFromScripts(document);
+            source = FilterBaitSource(ExtractFromScripts(document));
         }
 
         if (source is null)
         {
-            source = ExtractFromVideoTags(document);
+            source = FilterBaitSource(ExtractFromVideoTags(document));
         }
 
         if (source is null)
         {
-            source = ExtractDirectUrl(pageHtml);
+            source = FilterBaitSource(ExtractDirectUrl(pageHtml));
         }
 
         if (source is null)
         {
-            source = ExtractBase64Url(pageHtml);
+            source = FilterBaitSource(ExtractBase64Url(pageHtml));
         }
 
         if (source is null)
         {
-            source = ExtractA168c(pageHtml);
+            source = FilterBaitSource(ExtractA168c(pageHtml));
         }
 
         if (source is null)
         {
-            source = ExtractMkgma(pageHtml);
+            source = FilterBaitSource(ExtractMkgma(pageHtml));
         }
 
         if (source is null)
         {
-            source = ExtractObfuscatedJson(document);
+            source = FilterBaitSource(ExtractObfuscatedJson(document));
         }
 
         if (source is not null)
         {
             var mediaUri = ResolveMediaUri(source.Value.Url, finalUri);
             EnsureSafeUri(mediaUri);
+            if (IsBaitSource(mediaUri.AbsoluteUri))
+            {
+                throw new InvalidOperationException("The page resolved to a known sample video and was rejected.");
+            }
+
             return new ResolvedVoeSource(mediaUri, source.Value.Type, title, GetReferrerUri(finalUri));
         }
 
@@ -159,6 +178,11 @@ public sealed class VoeSourceResolver
             EnsureSafeUri(iframeUri);
             if (TryGetMediaType(iframeUri, out var iframeType))
             {
+                if (IsBaitSource(iframeUri.AbsoluteUri))
+                {
+                    throw new InvalidOperationException("The player iframe resolved to a known sample video and was rejected.");
+                }
+
                 return new ResolvedVoeSource(iframeUri, iframeType, title, GetReferrerUri(finalUri));
             }
 
@@ -260,7 +284,7 @@ public sealed class VoeSourceResolver
                 if (depth == 0)
                 {
                     var result = ExtractFromJson(text[start..position].Replace("'", "\"", StringComparison.Ordinal));
-                    if (result is not null)
+                    if (result is not null && !IsBaitSource(result.Value.Url))
                     {
                         return result;
                     }
@@ -276,7 +300,7 @@ public sealed class VoeSourceResolver
         foreach (var video in document.QuerySelectorAll("video"))
         {
             var videoSource = video.GetAttribute("src");
-            if (!string.IsNullOrWhiteSpace(videoSource))
+            if (!string.IsNullOrWhiteSpace(videoSource) && !IsBaitSource(videoSource))
             {
                 return (videoSource, GuessType(videoSource));
             }
@@ -284,7 +308,7 @@ public sealed class VoeSourceResolver
             foreach (var source in video.QuerySelectorAll("source"))
             {
                 var url = source.GetAttribute("src");
-                if (!string.IsNullOrWhiteSpace(url))
+                if (!string.IsNullOrWhiteSpace(url) && !IsBaitSource(url))
                 {
                     return (url, GuessType(url + " " + source.GetAttribute("type")));
                 }
@@ -296,8 +320,15 @@ public sealed class VoeSourceResolver
 
     private static (string Url, string Type)? ExtractDirectUrl(string html)
     {
-        var match = MediaUrlRegex.Match(html);
-        return match.Success ? (match.Value, GuessType(match.Value)) : null;
+        foreach (Match match in MediaUrlRegex.Matches(html))
+        {
+            if (!IsBaitSource(match.Value))
+            {
+                return (match.Value, GuessType(match.Value));
+            }
+        }
+
+        return null;
     }
 
     private static (string Url, string Type)? ExtractBase64Url(string html)
@@ -308,7 +339,7 @@ public sealed class VoeSourceResolver
             {
                 var decoded = Encoding.UTF8.GetString(Convert.FromBase64String(match.Groups[1].Value));
                 var mediaMatch = MediaUrlRegex.Match(decoded);
-                if (mediaMatch.Success)
+                if (mediaMatch.Success && !IsBaitSource(mediaMatch.Value))
                 {
                     return (mediaMatch.Value, GuessType(mediaMatch.Value));
                 }
@@ -409,7 +440,7 @@ public sealed class VoeSourceResolver
                 }
 
                 var source = ParseDecodedMedia(second);
-                if (source is not null)
+                if (source is not null && !IsBaitSource(source.Value.Url))
                 {
                     return source;
                 }
@@ -429,7 +460,7 @@ public sealed class VoeSourceResolver
         {
             using var json = JsonDocument.Parse(value);
             var source = ExtractFromElement(json.RootElement);
-            if (source is not null)
+            if (source is not null && !IsBaitSource(source.Value.Url))
             {
                 return source;
             }
@@ -439,8 +470,15 @@ public sealed class VoeSourceResolver
             // Some VOE responses contain a URL rather than JSON.
         }
 
-        var match = MediaUrlRegex.Match(value);
-        return match.Success ? (match.Value, GuessType(match.Value)) : null;
+        foreach (Match match in MediaUrlRegex.Matches(value))
+        {
+            if (!IsBaitSource(match.Value))
+            {
+                return (match.Value, GuessType(match.Value));
+            }
+        }
+
+        return null;
     }
 
     private static (string Url, string Type)? ExtractFromJson(string value)
@@ -554,6 +592,27 @@ public sealed class VoeSourceResolver
     private static Uri GetReferrerUri(Uri uri)
     {
         return new Uri(uri.GetLeftPart(UriPartial.Authority) + "/");
+    }
+
+    private static (string Url, string Type)? FilterBaitSource((string Url, string Type)? source)
+    {
+        return source is not null && IsBaitSource(source.Value.Url) ? null : source;
+    }
+
+    private static bool IsBaitSource(string source)
+    {
+        if (BaitVideoNames.Any(name => source.Contains(name, StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+
+        if (!Uri.TryCreate(source, UriKind.Absolute, out var uri))
+        {
+            return false;
+        }
+
+        return BaitHosts.Any(host => uri.Host.Equals(host, StringComparison.OrdinalIgnoreCase)
+            || uri.Host.EndsWith("." + host, StringComparison.OrdinalIgnoreCase));
     }
 
     private static bool TryGetMediaType(Uri uri, out string mediaType)
