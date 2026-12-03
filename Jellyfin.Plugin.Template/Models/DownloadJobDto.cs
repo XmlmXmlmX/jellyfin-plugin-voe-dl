@@ -28,6 +28,11 @@ public sealed class DownloadJobDto
     public string MediaType { get; set; } = string.Empty;
 
     /// <summary>
+    /// Gets or sets the selected destination name.
+    /// </summary>
+    public string DestinationName { get; set; } = string.Empty;
+
+    /// <summary>
     /// Gets or sets the job status.
     /// </summary>
     public string Status { get; set; } = string.Empty;

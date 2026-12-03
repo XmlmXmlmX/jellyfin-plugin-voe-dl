@@ -39,7 +39,7 @@ public sealed class DownloadsController : ControllerBase
     /// <summary>
     /// Queues a VOE URL for download.
     /// </summary>
-    /// <param name="request">The URL, optional title, and media type.</param>
+    /// <param name="request">The URL, optional title, and selected destination.</param>
     /// <returns>The newly queued job.</returns>
     [HttpPost]
     public ActionResult<DownloadJobDto> CreateDownload([FromBody] CreateDownloadRequest? request)
@@ -49,16 +49,41 @@ public sealed class DownloadsController : ControllerBase
             return BadRequest(new { message = "A VOE URL is required." });
         }
 
-        if (!Enum.TryParse<DownloadMediaType>(request.MediaType, true, out var mediaType)
-            || !Enum.IsDefined(mediaType)
-            || !string.Equals(Enum.GetName(mediaType), request.MediaType, StringComparison.OrdinalIgnoreCase))
+        var destinationId = request.DestinationId?.Trim();
+        DownloadMediaType mediaType;
+        if (string.IsNullOrWhiteSpace(destinationId))
         {
-            return BadRequest(new { message = "Media type must be Movie or Series." });
+            if (!Enum.TryParse<DownloadMediaType>(request.MediaType, true, out mediaType)
+                || mediaType is not (DownloadMediaType.Movie or DownloadMediaType.Series)
+                || !string.Equals(Enum.GetName(mediaType), request.MediaType, StringComparison.OrdinalIgnoreCase))
+            {
+                return BadRequest(new { message = "Media type must be Movie or Series." });
+            }
+
+            destinationId = mediaType.ToString();
+        }
+        else if (string.Equals(destinationId, nameof(DownloadMediaType.Movie), StringComparison.OrdinalIgnoreCase))
+        {
+            mediaType = DownloadMediaType.Movie;
+        }
+        else if (string.Equals(destinationId, nameof(DownloadMediaType.Series), StringComparison.OrdinalIgnoreCase))
+        {
+            mediaType = DownloadMediaType.Series;
+        }
+        else if (destinationId.StartsWith("Custom:", StringComparison.OrdinalIgnoreCase)
+            && Guid.TryParse(destinationId["Custom:".Length..], out var customPathId))
+        {
+            destinationId = $"Custom:{customPathId:D}";
+            mediaType = DownloadMediaType.Custom;
+        }
+        else
+        {
+            return BadRequest(new { message = "Select a valid download destination." });
         }
 
         try
         {
-            var job = _downloadQueue.Enqueue(request.Url.Trim(), request.Title, mediaType);
+            var job = _downloadQueue.Enqueue(request.Url.Trim(), request.Title, destinationId, mediaType);
             return Accepted(job.ToDto());
         }
         catch (InvalidOperationException exception)

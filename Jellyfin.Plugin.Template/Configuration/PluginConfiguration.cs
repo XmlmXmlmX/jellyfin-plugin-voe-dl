@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
 using MediaBrowser.Model.Plugins;
 
 namespace Jellyfin.Plugin.VoeDl.Configuration;
@@ -21,6 +23,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Gets or sets the default directory for series downloads.
     /// </summary>
     public string SeriesDownloadPath { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets additional named download destinations.
+    /// </summary>
+    [SuppressMessage("Usage", "CA2227:Collection properties should be read only", Justification = "Jellyfin configuration deserialization requires a public setter.")]
+    public Collection<CustomDownloadPath> CustomDownloadPaths { get; set; } = new();
 
     /// <summary>
     /// Gets or sets a value indicating whether movie downloads are stored in a title-named subfolder.

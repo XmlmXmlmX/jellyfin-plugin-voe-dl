@@ -64,11 +64,20 @@ public sealed class DownloadQueueService : IDisposable
     /// </summary>
     /// <param name="url">The VOE page or direct media URL.</param>
     /// <param name="title">An optional filename override.</param>
+    /// <param name="destinationId">The selected destination identifier.</param>
     /// <param name="mediaType">The media category for the download.</param>
     /// <returns>The new queued job.</returns>
-    public DownloadJob Enqueue(string url, string? title, DownloadMediaType mediaType)
+    public DownloadJob Enqueue(string url, string? title, string destinationId, DownloadMediaType mediaType)
     {
-        var job = new DownloadJob(url, title, mediaType);
+        var destination = ResolveDownloadDestination(destinationId, mediaType);
+        var job = new DownloadJob(
+            url,
+            title,
+            destinationId,
+            destination.Name,
+            mediaType,
+            destination.Path,
+            destination.CreateTitleSubfolder);
         _jobs[job.Id] = job;
         return job;
     }
@@ -151,7 +160,9 @@ public sealed class DownloadQueueService : IDisposable
         job.SetMessage("Resolving VOE source.");
         var source = await _resolver.ResolveAsync(job.Url, job.CancellationToken).ConfigureAwait(false);
         var title = string.IsNullOrWhiteSpace(job.TitleOverride) ? source.Title : job.TitleOverride.Trim();
-        var downloadDirectory = GetDownloadDirectory(job.MediaType, title);
+        var downloadDirectory = job.CreateTitleSubfolder
+            ? Path.Combine(job.DownloadDirectory, SanitizeFilename(title))
+            : job.DownloadDirectory;
         Directory.CreateDirectory(downloadDirectory);
 
         var extension = source.MediaType == "hls" ? ".mkv" : GetExtension(source.MediaUri, source.MediaType);
@@ -183,19 +194,58 @@ public sealed class DownloadQueueService : IDisposable
         }
     }
 
-    private static string GetDownloadDirectory(DownloadMediaType mediaType, string title)
+    private static (string Name, string Path, bool CreateTitleSubfolder) ResolveDownloadDestination(
+        string destinationId,
+        DownloadMediaType mediaType)
     {
-        var configuration = Plugin.Instance?.Configuration;
-        var mediaTypePath = mediaType switch
+        var configuration = Plugin.Instance?.Configuration
+            ?? throw new InvalidOperationException("The plugin configuration is unavailable.");
+        string destinationName;
+        string? configuredPath;
+        var createTitleSubfolder = false;
+
+        if (mediaType == DownloadMediaType.Movie
+            && string.Equals(destinationId, nameof(DownloadMediaType.Movie), StringComparison.OrdinalIgnoreCase))
         {
-            DownloadMediaType.Movie => configuration?.MovieDownloadPath,
-            DownloadMediaType.Series => configuration?.SeriesDownloadPath,
-            _ => throw new ArgumentOutOfRangeException(nameof(mediaType), mediaType, "Unsupported media type.")
-        };
-        var configuredPath = string.IsNullOrWhiteSpace(mediaTypePath)
-            ? configuration?.DownloadPath
-            : mediaTypePath;
-        string downloadDirectory;
+            destinationName = "Movies";
+            configuredPath = configuration.MovieDownloadPath;
+            createTitleSubfolder = configuration.CreateMovieSubfolder;
+        }
+        else if (mediaType == DownloadMediaType.Series
+            && string.Equals(destinationId, nameof(DownloadMediaType.Series), StringComparison.OrdinalIgnoreCase))
+        {
+            destinationName = "Series";
+            configuredPath = configuration.SeriesDownloadPath;
+        }
+        else if (mediaType == DownloadMediaType.Custom
+            && destinationId.StartsWith("Custom:", StringComparison.OrdinalIgnoreCase)
+            && Guid.TryParse(destinationId["Custom:".Length..], out var customPathId))
+        {
+            var customPath = configuration.CustomDownloadPaths
+                .FirstOrDefault(path => path.Id == customPathId);
+            if (customPath is null || string.IsNullOrWhiteSpace(customPath.Name))
+            {
+                throw new InvalidOperationException("The selected custom download destination no longer exists.");
+            }
+
+            destinationName = customPath.Name.Trim();
+            configuredPath = customPath.Path;
+            if (string.IsNullOrWhiteSpace(configuredPath))
+            {
+                throw new InvalidOperationException($"Set a folder for the '{destinationName}' destination in plugin settings.");
+            }
+        }
+        else
+        {
+            throw new InvalidOperationException("The selected download destination is invalid.");
+        }
+
+        if ((mediaType is DownloadMediaType.Movie or DownloadMediaType.Series)
+            && string.IsNullOrWhiteSpace(configuredPath))
+        {
+            configuredPath = configuration.DownloadPath;
+        }
+
         if (!string.IsNullOrWhiteSpace(configuredPath))
         {
             if (!Path.IsPathFullyQualified(configuredPath))
@@ -203,22 +253,23 @@ public sealed class DownloadQueueService : IDisposable
                 throw new InvalidOperationException("The download directory must be an absolute path.");
             }
 
-            downloadDirectory = Path.GetFullPath(configuredPath);
-        }
-        else
-        {
-            var pluginDataPath = Plugin.Instance?.DataFolderPath;
-            if (string.IsNullOrWhiteSpace(pluginDataPath))
+            try
             {
-                throw new InvalidOperationException("The plugin data directory is unavailable.");
+                return (destinationName, Path.GetFullPath(configuredPath), createTitleSubfolder);
             }
-
-            downloadDirectory = Path.Combine(pluginDataPath, "downloads");
+            catch (Exception exception) when (exception is ArgumentException or IOException or NotSupportedException)
+            {
+                throw new InvalidOperationException("The configured download directory path is invalid.", exception);
+            }
         }
 
-        return mediaType == DownloadMediaType.Movie && configuration?.CreateMovieSubfolder == true
-            ? Path.Combine(downloadDirectory, SanitizeFilename(title))
-            : downloadDirectory;
+        var pluginDataPath = Plugin.Instance?.DataFolderPath;
+        if (string.IsNullOrWhiteSpace(pluginDataPath))
+        {
+            throw new InvalidOperationException("The plugin data directory is unavailable.");
+        }
+
+        return (destinationName, Path.Combine(pluginDataPath, "downloads"), createTitleSubfolder);
     }
 
     private async Task DownloadFileAsync(ResolvedVoeSource source, string destinationPath, DownloadJob job)

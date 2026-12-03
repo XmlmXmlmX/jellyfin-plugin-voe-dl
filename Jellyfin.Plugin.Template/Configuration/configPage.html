@@ -25,12 +25,12 @@
                     <h2>Queue a download</h2>
                     <form id="VoeDlDownloadForm">
                         <div class="inputContainer">
-                            <label class="inputLabel inputLabelUnfocused" for="MediaType">Media type</label>
-                            <select id="MediaType" name="MediaType" is="emby-select">
-                                <option value="Movie">Movie</option>
+                            <label class="inputLabel inputLabelUnfocused" for="DownloadDestination">Download destination</label>
+                            <select id="DownloadDestination" name="DownloadDestination" is="emby-select">
+                                <option value="Movie">Movies</option>
                                 <option value="Series">Series</option>
                             </select>
-                            <div class="fieldDescription">The selected type determines which default download path is used.</div>
+                            <div class="fieldDescription">Choose a built-in or custom destination configured in Settings.</div>
                         </div>
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="VoeUrl">VOE URL</label>
@@ -51,22 +51,35 @@
                 <section id="VoeDlSettingsPanel" class="tabContent" role="tabpanel" aria-labelledby="VoeDlSettingsTab" data-voe-panel="settings" hidden>
                     <form id="VoeDlConfigForm">
                         <h2>Path settings</h2>
-                        <p>Set separate default paths for movie and series downloads. A media-specific path takes priority over the fallback path.</p>
+                        <p>Choose the standard destinations for movies and series, and add named destinations for other folders.</p>
                         <div class="inputContainer">
-                            <label class="inputLabel inputLabelUnfocused" for="MovieDownloadPath">Default movie download path</label>
-                            <input id="MovieDownloadPath" name="MovieDownloadPath" type="text" is="emby-input" />
-                            <div class="fieldDescription">Absolute path used for downloads marked as Movie. Leave blank to use the fallback path.</div>
+                            <label class="inputLabel inputLabelUnfocused" for="MovieDownloadPath">Movies folder</label>
+                            <div style="display:flex;align-items:center;gap:.5em;">
+                                <input id="MovieDownloadPath" name="MovieDownloadPath" type="text" is="emby-input" style="flex:1;" />
+                                <button is="emby-button" type="button" class="emby-button" data-path-input="MovieDownloadPath" data-path-header="Select the movies folder" aria-label="Browse for movies folder" title="Browse folders"><span class="material-icons folder" aria-hidden="true"></span></button>
+                            </div>
+                            <div class="fieldDescription">Folder used by the Movies destination. Leave blank to use the fallback folder.</div>
                         </div>
                         <div class="inputContainer">
-                            <label class="inputLabel inputLabelUnfocused" for="SeriesDownloadPath">Default series download path</label>
-                            <input id="SeriesDownloadPath" name="SeriesDownloadPath" type="text" is="emby-input" />
-                            <div class="fieldDescription">Absolute path used for downloads marked as Series. Leave blank to use the fallback path.</div>
+                            <label class="inputLabel inputLabelUnfocused" for="SeriesDownloadPath">Series folder</label>
+                            <div style="display:flex;align-items:center;gap:.5em;">
+                                <input id="SeriesDownloadPath" name="SeriesDownloadPath" type="text" is="emby-input" style="flex:1;" />
+                                <button is="emby-button" type="button" class="emby-button" data-path-input="SeriesDownloadPath" data-path-header="Select the series folder" aria-label="Browse for series folder" title="Browse folders"><span class="material-icons folder" aria-hidden="true"></span></button>
+                            </div>
+                            <div class="fieldDescription">Folder used by the Series destination. Leave blank to use the fallback folder.</div>
                         </div>
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="DownloadPath">Fallback download path</label>
-                            <input id="DownloadPath" name="DownloadPath" type="text" is="emby-input" />
-                            <div class="fieldDescription">Absolute path used when the selected media type has no specific path. Leave blank to use the plugin data directory.</div>
+                            <div style="display:flex;align-items:center;gap:.5em;">
+                                <input id="DownloadPath" name="DownloadPath" type="text" is="emby-input" style="flex:1;" />
+                                <button is="emby-button" type="button" class="emby-button" data-path-input="DownloadPath" data-path-header="Select the fallback folder" aria-label="Browse for fallback folder" title="Browse folders"><span class="material-icons folder" aria-hidden="true"></span></button>
+                            </div>
+                            <div class="fieldDescription">Fallback used when the selected destination has no specific path. Leave blank to use the plugin data directory.</div>
                         </div>
+                        <h2>Custom destinations</h2>
+                        <p>Add named folders here; save settings to make them available in the download destination list.</p>
+                        <div id="CustomDownloadPaths"></div>
+                        <button id="AddCustomDownloadPath" is="emby-button" type="button" class="emby-button"><span>Add custom destination</span></button>
                         <label class="emby-checkbox-label">
                             <input id="CreateMovieSubfolder" name="CreateMovieSubfolder" type="checkbox" is="emby-checkbox" />
                             <span class="checkboxLabel">Create a title subfolder for movie downloads</span>
@@ -88,6 +101,164 @@
                 pluginUniqueId: 'd604b54d-6b83-4e95-a6b8-b2cc4a8b183a',
                 apiRoot: 'VoeDL/Downloads'
             };
+            var customDownloadPaths = [];
+
+            function createCustomPathId() {
+                return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(character) {
+                    var random = Math.random() * 16 | 0;
+                    var value = character === 'x' ? random : (random & 3 | 8);
+                    return value.toString(16);
+                });
+            }
+
+            function renderDownloadDestinations() {
+                var select = document.querySelector('#DownloadDestination');
+                var selectedValue = select.value || 'Movie';
+                select.innerHTML = '';
+
+                [
+                    { value: 'Movie', label: 'Movies' },
+                    { value: 'Series', label: 'Series' }
+                ].forEach(function(destination) {
+                    var option = document.createElement('option');
+                    option.value = destination.value;
+                    option.textContent = destination.label;
+                    select.appendChild(option);
+                });
+
+                customDownloadPaths.forEach(function(destination) {
+                    if (!destination.Name || !destination.Name.trim() || !destination.Path || !destination.Path.trim()) {
+                        return;
+                    }
+
+                    var option = document.createElement('option');
+                    option.value = 'Custom:' + destination.Id;
+                    option.textContent = destination.Name.trim();
+                    select.appendChild(option);
+                });
+
+                select.value = Array.prototype.some.call(select.options, function(option) {
+                    return option.value === selectedValue;
+                }) ? selectedValue : 'Movie';
+            }
+
+            function selectDirectory(input, header) {
+                if (!window.Dashboard || typeof Dashboard.DirectoryBrowser !== 'function') {
+                    showVoeDlError(new Error('The Jellyfin folder picker is unavailable.'));
+                    return;
+                }
+
+                try {
+                    var picker = new Dashboard.DirectoryBrowser();
+                    picker.show({
+                        header: header,
+                        includeDirectories: true,
+                        includeFiles: false,
+                        path: input.value.trim() || undefined,
+                        callback: function(path) {
+                            input.value = path;
+                            input.dispatchEvent(new Event('input', { bubbles: true }));
+                            picker.close();
+                        }
+                    });
+                } catch (error) {
+                    showVoeDlError(error);
+                }
+            }
+
+            function renderCustomDownloadPaths() {
+                var container = document.querySelector('#CustomDownloadPaths');
+                container.innerHTML = '';
+
+                customDownloadPaths.forEach(function(destination, index) {
+                    var card = document.createElement('div');
+                    card.className = 'card padded';
+
+                    var nameContainer = document.createElement('div');
+                    nameContainer.className = 'inputContainer';
+                    var nameLabel = document.createElement('label');
+                    nameLabel.className = 'inputLabel inputLabelUnfocused';
+                    nameLabel.htmlFor = 'CustomDestinationName_' + destination.Id;
+                    nameLabel.textContent = 'Destination name';
+                    var nameInput = document.createElement('input');
+                    nameInput.id = nameLabel.htmlFor;
+                    nameInput.type = 'text';
+                    nameInput.setAttribute('is', 'emby-input');
+                    nameInput.value = destination.Name || '';
+                    nameInput.addEventListener('input', function() {
+                        destination.Name = nameInput.value;
+                        renderDownloadDestinations();
+                    });
+                    nameContainer.appendChild(nameLabel);
+                    nameContainer.appendChild(nameInput);
+
+                    var pathContainer = document.createElement('div');
+                    pathContainer.className = 'inputContainer';
+                    var pathLabel = document.createElement('label');
+                    pathLabel.className = 'inputLabel inputLabelUnfocused';
+                    pathLabel.htmlFor = 'CustomDestinationPath_' + destination.Id;
+                    pathLabel.textContent = 'Destination folder';
+                    var pathRow = document.createElement('div');
+                    pathRow.style.display = 'flex';
+                    pathRow.style.alignItems = 'center';
+                    pathRow.style.gap = '.5em';
+                    var pathInput = document.createElement('input');
+                    pathInput.id = pathLabel.htmlFor;
+                    pathInput.type = 'text';
+                    pathInput.setAttribute('is', 'emby-input');
+                    pathInput.style.flex = '1';
+                    pathInput.value = destination.Path || '';
+                    pathInput.addEventListener('input', function() {
+                        destination.Path = pathInput.value;
+                        renderDownloadDestinations();
+                    });
+
+                    var browseButton = document.createElement('button');
+                    browseButton.type = 'button';
+                    browseButton.className = 'emby-button';
+                    browseButton.setAttribute('aria-label', 'Browse for destination folder');
+                    browseButton.title = 'Browse folders';
+                    browseButton.innerHTML = '<span class="material-icons folder" aria-hidden="true"></span>';
+                    browseButton.addEventListener('click', function() {
+                        selectDirectory(pathInput, 'Select folder for ' + (destination.Name || 'custom destination'));
+                    });
+                    pathRow.appendChild(pathInput);
+                    pathRow.appendChild(browseButton);
+                    pathContainer.appendChild(pathLabel);
+                    pathContainer.appendChild(pathRow);
+
+                    var removeButton = document.createElement('button');
+                    removeButton.type = 'button';
+                    removeButton.className = 'emby-button';
+                    removeButton.textContent = 'Remove destination';
+                    removeButton.addEventListener('click', function() {
+                        customDownloadPaths.splice(index, 1);
+                        renderCustomDownloadPaths();
+                        renderDownloadDestinations();
+                    });
+
+                    card.appendChild(nameContainer);
+                    card.appendChild(pathContainer);
+                    card.appendChild(removeButton);
+                    container.appendChild(card);
+                });
+
+                renderDownloadDestinations();
+            }
+
+            document.querySelectorAll('[data-path-input]').forEach(function(button) {
+                button.addEventListener('click', function() {
+                    selectDirectory(
+                        document.querySelector('#' + button.getAttribute('data-path-input')),
+                        button.getAttribute('data-path-header')
+                    );
+                });
+            });
+
+            document.querySelector('#AddCustomDownloadPath').addEventListener('click', function() {
+                customDownloadPaths.push({ Id: createCustomPathId(), Name: '', Path: '' });
+                renderCustomDownloadPaths();
+            });
 
             function voeDlApi(path, method, data) {
                 return ApiClient.ajax({
@@ -113,7 +284,7 @@
                     title.textContent = job.title || job.url;
                     var mediaType = document.createElement('div');
                     mediaType.className = 'secondaryText';
-                    mediaType.textContent = job.mediaType || 'Movie';
+                    mediaType.textContent = job.destinationName || job.mediaType || 'Movies';
                     var status = document.createElement('div');
                     status.textContent = job.status + (job.progressPercent == null ? '' : ' — ' + Math.floor(job.progressPercent) + '%');
                     var detail = document.createElement('div');
@@ -197,6 +368,16 @@
                             document.querySelector('#MovieDownloadPath').value = config.MovieDownloadPath || '';
                             document.querySelector('#SeriesDownloadPath').value = config.SeriesDownloadPath || '';
                             document.querySelector('#CreateMovieSubfolder').checked = !!config.CreateMovieSubfolder;
+                            customDownloadPaths = Array.isArray(config.CustomDownloadPaths)
+                                ? config.CustomDownloadPaths.map(function(destination) {
+                                    return {
+                                        Id: destination.Id || createCustomPathId(),
+                                        Name: destination.Name || '',
+                                        Path: destination.Path || ''
+                                    };
+                                })
+                                : [];
+                            renderCustomDownloadPaths();
                             var ffmpegPath = (config.FfmpegPath || '').trim();
                             document.querySelector('#FfmpegPath').value = ffmpegPath.toLowerCase() === 'ffmpeg' ? '' : ffmpegPath;
                             return loadVoeDlJobs();
@@ -212,6 +393,13 @@
                     config.DownloadPath = document.querySelector('#DownloadPath').value.trim();
                     config.MovieDownloadPath = document.querySelector('#MovieDownloadPath').value.trim();
                     config.SeriesDownloadPath = document.querySelector('#SeriesDownloadPath').value.trim();
+                    config.CustomDownloadPaths = customDownloadPaths.map(function(destination) {
+                        return {
+                            Id: destination.Id,
+                            Name: destination.Name.trim(),
+                            Path: destination.Path.trim()
+                        };
+                    });
                     config.CreateMovieSubfolder = document.querySelector('#CreateMovieSubfolder').checked;
                     config.FfmpegPath = document.querySelector('#FfmpegPath').value.trim();
                     ApiClient.updatePluginConfiguration(VoeDlConfig.pluginUniqueId, config).then(function (result) {
@@ -227,8 +415,8 @@
                 e.preventDefault();
                 var url = document.querySelector('#VoeUrl').value.trim();
                 var title = document.querySelector('#VoeTitle').value.trim();
-                var mediaType = document.querySelector('#MediaType').value;
-                voeDlApi(VoeDlConfig.apiRoot, 'POST', { url: url, title: title || null, mediaType: mediaType })
+                var destinationId = document.querySelector('#DownloadDestination').value;
+                voeDlApi(VoeDlConfig.apiRoot, 'POST', { url: url, title: title || null, destinationId: destinationId })
                     .then(function () {
                         document.querySelector('#VoeUrl').value = '';
                         document.querySelector('#VoeTitle').value = '';

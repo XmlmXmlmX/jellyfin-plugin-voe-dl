@@ -15,12 +15,27 @@ public sealed class DownloadJob : IDisposable
     /// </summary>
     /// <param name="url">The submitted source URL.</param>
     /// <param name="titleOverride">An optional output filename.</param>
+    /// <param name="destinationId">The selected destination identifier.</param>
+    /// <param name="destinationName">The selected destination display name.</param>
     /// <param name="mediaType">The media category for the download.</param>
-    public DownloadJob(string url, string? titleOverride, DownloadMediaType mediaType)
+    /// <param name="downloadDirectory">The resolved output directory.</param>
+    /// <param name="createTitleSubfolder">Whether to create a title-named subfolder.</param>
+    public DownloadJob(
+        string url,
+        string? titleOverride,
+        string destinationId,
+        string destinationName,
+        DownloadMediaType mediaType,
+        string downloadDirectory,
+        bool createTitleSubfolder)
     {
         Url = url;
         TitleOverride = titleOverride;
+        DestinationId = destinationId;
+        DestinationName = destinationName;
         MediaType = mediaType;
+        DownloadDirectory = downloadDirectory;
+        CreateTitleSubfolder = createTitleSubfolder;
         CreatedAt = DateTimeOffset.UtcNow;
         Status = "Queued";
     }
@@ -44,6 +59,26 @@ public sealed class DownloadJob : IDisposable
     /// Gets the media category.
     /// </summary>
     public DownloadMediaType MediaType { get; }
+
+    /// <summary>
+    /// Gets the selected destination identifier.
+    /// </summary>
+    public string DestinationId { get; }
+
+    /// <summary>
+    /// Gets the selected destination name.
+    /// </summary>
+    public string DestinationName { get; }
+
+    /// <summary>
+    /// Gets the resolved output directory.
+    /// </summary>
+    internal string DownloadDirectory { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether to create a title subfolder.
+    /// </summary>
+    internal bool CreateTitleSubfolder { get; }
 
     /// <summary>
     /// Gets the display title.
@@ -181,6 +216,7 @@ public sealed class DownloadJob : IDisposable
             Url = Url,
             Title = Title ?? TitleOverride,
             MediaType = MediaType.ToString(),
+            DestinationName = DestinationName,
             Status = Status,
             CreatedAt = CreatedAt,
             ProgressPercent = ProgressPercent,

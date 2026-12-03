@@ -21,4 +21,9 @@ public sealed class CreateDownloadRequest
     /// Gets or sets the media category for the download.
     /// </summary>
     public string MediaType { get; set; } = nameof(DownloadMediaType.Movie);
+
+    /// <summary>
+    /// Gets or sets the selected download destination identifier.
+    /// </summary>
+    public string? DestinationId { get; set; }
 }

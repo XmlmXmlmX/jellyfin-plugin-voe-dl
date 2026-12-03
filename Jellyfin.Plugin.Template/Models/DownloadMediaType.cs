@@ -13,5 +13,10 @@ public enum DownloadMediaType
     /// <summary>
     /// A series.
     /// </summary>
-    Series
+    Series,
+
+    /// <summary>
+    /// A custom download destination.
+    /// </summary>
+    Custom
 }
