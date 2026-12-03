@@ -21,7 +21,7 @@
                     </div>
                 </div>
                 <div id="VoeDlMessage" role="status"></div>
-                <section id="VoeDlDownloadsPanel" class="tabContent" role="tabpanel" aria-labelledby="VoeDlDownloadsTab" data-voe-panel="downloads">
+                <section id="VoeDlDownloadsPanel" class="tabContent is-active" role="tabpanel" aria-labelledby="VoeDlDownloadsTab" data-voe-panel="downloads">
                     <h2>Queue a download</h2>
                     <form id="VoeDlDownloadForm">
                         <div class="inputContainer">
@@ -159,7 +159,9 @@
                     }
                 });
                 document.querySelectorAll('[data-voe-panel]').forEach(function (panel) {
-                    panel.hidden = panel.getAttribute('data-voe-panel') !== tabName;
+                    var isSelected = panel.getAttribute('data-voe-panel') === tabName;
+                    panel.classList.toggle('is-active', isSelected);
+                    panel.hidden = !isSelected;
                 });
             }
 
