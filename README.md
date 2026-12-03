@@ -16,7 +16,7 @@ The plugin configuration page and in-memory download queue are implemented. The 
 
 ## Compatibility
 
-- Jellyfin 10.11.x (built against Jellyfin 10.11.5)
+- Jellyfin 12 or later (tested with Jellyfin 12)
 - .NET 10
 - Jellyfin's FFmpeg executable configured on the server for HLS stream handling once download execution is connected
 
