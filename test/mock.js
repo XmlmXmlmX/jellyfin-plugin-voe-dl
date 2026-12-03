@@ -344,6 +344,9 @@ var mockRuntime = function() {
         ajax: function(request) {
             var method = request.type.toUpperCase();
             if (method === 'GET') {
+                if (request.dataType !== 'json') {
+                    return Promise.reject(new Error('Mock JSON endpoints require dataType: json.'));
+                }
                 if (request.url === 'Library/VirtualFolders') {
                     return Promise.resolve(clone(libraries));
                 }
@@ -351,6 +354,9 @@ var mockRuntime = function() {
                 return Promise.resolve(clone(jobs));
             }
             if (method === 'POST') {
+                if (request.dataType !== 'json') {
+                    return Promise.reject(new Error('Mock JSON endpoints require dataType: json.'));
+                }
                 var body = JSON.parse(request.data);
                 var destinationId = body.destinationId || body.mediaType || 'Movie';
                 var job = {

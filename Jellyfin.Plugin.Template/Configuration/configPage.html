@@ -190,7 +190,8 @@
             function loadJellyfinLibraries() {
                 return ApiClient.ajax({
                     type: 'GET',
-                    url: ApiClient.getUrl('Library/VirtualFolders')
+                    url: ApiClient.getUrl('Library/VirtualFolders'),
+                    dataType: 'json'
                 }).then(function(libraries) {
                     if (!Array.isArray(libraries)) {
                         throw new Error('Jellyfin returned an invalid library list.');
@@ -326,12 +327,16 @@
             });
 
             function voeDlApi(path, method, data) {
-                return ApiClient.ajax({
+                var request = {
                     type: method,
                     url: ApiClient.getUrl(path),
                     data: data === undefined ? undefined : JSON.stringify(data),
                     contentType: 'application/json'
-                });
+                };
+                if (method === 'GET' || method === 'POST') {
+                    request.dataType = 'json';
+                }
+                return ApiClient.ajax(request);
             }
 
             function renderVoeDlJobs(jobs) {
@@ -400,7 +405,22 @@
             }
 
             function showVoeDlError(error) {
-                document.querySelector('#VoeDlMessage').textContent = error && error.message ? error.message : String(error);
+                var message = document.querySelector('#VoeDlMessage');
+                if (error && typeof error.status === 'number' && typeof error.text === 'function') {
+                    var statusMessage = 'Request failed with HTTP ' + error.status
+                        + (error.statusText ? ' ' + error.statusText : '');
+                    message.textContent = statusMessage;
+                    error.text().then(function(responseText) {
+                        if (responseText.trim()) {
+                            message.textContent = statusMessage + ': ' + responseText.trim();
+                        }
+                    }, function() {
+                        message.textContent = statusMessage;
+                    });
+                    return;
+                }
+
+                message.textContent = error && error.message ? error.message : String(error);
             }
 
             function loadVoeDlJobs() {

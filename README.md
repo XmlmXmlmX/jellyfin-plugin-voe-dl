@@ -16,7 +16,7 @@ The Downloads tab queues jobs for a background worker, which processes them one 
 
 - Jellyfin 12 or later (tested with Jellyfin 12)
 - .NET 10
-- Jellyfin's FFmpeg executable configured on the server for HLS stream handling once download execution is connected
+- Jellyfin's FFmpeg executable configured on the server for HLS downloads
 
 ## Install from the Jellyfin plugin catalog
 
