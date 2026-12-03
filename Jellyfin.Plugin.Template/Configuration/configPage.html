@@ -5,590 +5,116 @@
     <title>VOE Downloader</title>
 </head>
 <body>
-    <div id="VoeDlPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox">
-        <div data-role="content">
-            <div class="content-primary">
-                <h1>VOE Downloader</h1>
-                <p>Submit VOE URLs to the server-side queue. Downloads start automatically and are processed one at a time.</p>
-                <div class="emby-tabs">
-                    <div class="emby-tabs-slider" role="tablist" aria-label="VOE Downloader">
-                        <button is="emby-button" type="button" class="emby-tab-button emby-tab-button-active" id="VoeDlDownloadsTab" role="tab" aria-selected="true" aria-controls="VoeDlDownloadsPanel" data-voe-tab="downloads">
-                            <span class="emby-tab-button-label">Downloads</span>
-                        </button>
-                        <button is="emby-button" type="button" class="emby-tab-button" id="VoeDlSettingsTab" role="tab" aria-selected="false" aria-controls="VoeDlSettingsPanel" data-voe-tab="settings" tabindex="-1">
-                            <span class="emby-tab-button-label">Settings</span>
-                        </button>
-                    </div>
-                </div>
-                <div id="VoeDlMessage" role="status"></div>
-                <section id="VoeDlDownloadsPanel" class="tabContent is-active" role="tabpanel" aria-labelledby="VoeDlDownloadsTab" data-voe-panel="downloads">
-                    <h2>Queue a download</h2>
-                    <form id="VoeDlDownloadForm">
-                        <div class="inputContainer">
-                            <label class="inputLabel inputLabelUnfocused" for="DownloadDestination">Download destination</label>
-                            <select id="DownloadDestination" name="DownloadDestination" is="emby-select" required>
-                                <option value="">Loading Jellyfin libraries...</option>
-                            </select>
-                            <div class="fieldDescription">Choose a Jellyfin library folder or a custom destination configured in Settings.</div>
-                        </div>
-                        <div class="inputContainer">
-                            <label class="inputLabel inputLabelUnfocused" for="VoeUrl">VOE URL</label>
-                            <input id="VoeUrl" name="VoeUrl" type="url" is="emby-input" required placeholder="https://voe.sx/..." />
-                        </div>
-                        <div class="inputContainer">
-                            <label class="inputLabel inputLabelUnfocused" for="VoeTitle">Title (optional)</label>
-                            <input id="VoeTitle" name="VoeTitle" type="text" is="emby-input" />
-                        </div>
-                        <button is="emby-button" type="submit" class="raised button-submit emby-button"><span>Add to queue</span></button>
-                    </form>
-
-                    <h2>Downloads</h2>
-                    <div id="VoeDlJobs"></div>
-                    <button id="VoeDlRefresh" is="emby-button" type="button" class="emby-button raised"><span>Refresh</span></button>
-                    <button id="VoeDlClear" is="emby-button" type="button" class="emby-button raised"><span>Clear finished jobs</span></button>
-                </section>
-                <section id="VoeDlSettingsPanel" class="tabContent" role="tabpanel" aria-labelledby="VoeDlSettingsTab" data-voe-panel="settings" hidden>
-                    <form id="VoeDlConfigForm">
-                        <h2>Jellyfin libraries</h2>
-                        <p>Configured library folders are automatically available as download destinations. Manage libraries in Jellyfin to change these paths.</p>
-                        <div id="VoeDlLibraries" role="status">Loading Jellyfin libraries...</div>
-                        <h2>Custom destinations</h2>
-                        <p>Add named folders here as additional download destinations.</p>
-                        <div id="CustomDownloadPaths"></div>
-                        <button id="AddCustomDownloadPath" is="emby-button" type="button" class="emby-button raised"><span>Add custom destination</span></button>
-                        <label class="emby-checkbox-label">
-                            <input id="CreateMovieSubfolder" name="CreateMovieSubfolder" type="checkbox" is="emby-checkbox" />
-                            <span class="checkboxLabel">Create a title subfolder for movie downloads</span>
-                        </label>
-                        <div class="fieldDescription">TMDB-matched movies always use a Jellyfin-style title-and-year folder.</div>
-
-                        <h2>TMDB metadata</h2>
-                        <div class="inputContainer">
-                            <label class="inputLabel inputLabelUnfocused" for="TmdbApiAccessToken">TMDB API Read Access Token (v4)</label>
-                            <input id="TmdbApiAccessToken" name="TmdbApiAccessToken" type="password" is="emby-input" autocomplete="new-password" />
-                            <div class="fieldDescription">Optional. When configured, movie and episode titles are matched before downloading and saved with Jellyfin-compatible names and NFO metadata. Leave blank to keep the saved token.</div>
-                        </div>
-                        <label class="emby-checkbox-label">
-                            <input id="ClearTmdbApiAccessToken" name="ClearTmdbApiAccessToken" type="checkbox" is="emby-checkbox" />
-                            <span class="checkboxLabel">Clear the saved TMDB token and disable metadata lookups</span>
-                        </label>
-                        <div class="inputContainer">
-                            <label class="inputLabel inputLabelUnfocused" for="TmdbLanguage">TMDB metadata language</label>
-                            <input id="TmdbLanguage" name="TmdbLanguage" type="text" is="emby-input" placeholder="de-DE" />
-                        </div>
-
-                        <h2>FFmpeg</h2>
-                        <div class="inputContainer">
-                            <label class="inputLabel inputLabelUnfocused" for="FfmpegPath">FFmpeg path override</label>
-                            <input id="FfmpegPath" name="FfmpegPath" type="text" is="emby-input" placeholder="Automatic (Jellyfin FFmpeg)" />
-                            <div class="fieldDescription">Leave blank to use Jellyfin's configured FFmpeg path. Enter a path to override it.</div>
-                        </div>
-                        <button is="emby-button" type="submit" class="raised button-submit emby-button"><span>Save settings</span></button>
-                    </form>
-                </section>
-            </div>
+<div id="VoeDlPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox" data-controller="__plugin/voe-config.js">
+    <style>
+        #VoeDlPage .content-primary { max-width: 1080px; margin: auto; font-size: 16px; }
+        #VoeDlPage [hidden] { display: none !important; }
+        #VoeDlPage * { box-sizing: border-box; }
+        #VoeDlPage h1 { margin: 0; font-size: 28px; }
+        #VoeDlPage h2 { margin: 0 0 12px; font-size: 18px; }
+        #VoeDlPage h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+        #VoeDlPage p { line-height: 1.6; margin: 8px 0; }
+        #VoeDlPage .voe-muted, #VoeDlPage .fieldDescription { color: inherit; opacity: 1; font-size: 14px; line-height: 1.6; }
+        #VoeDlPage .voe-heading { display: flex; align-items: center; gap: 18px; margin-bottom: 28px; }
+        #VoeDlPage .voe-logo { width: 64px; height: 64px; flex: 0 0 64px; }
+        #VoeDlPage .emby-tabs-slider { display: flex; gap: 24px; margin-bottom: 28px; border-bottom: 1px solid GrayText; }
+        #VoeDlPage .emby-tab-button { min-height: 48px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: inherit; font-size: 14px; cursor: pointer; }
+        #VoeDlPage .emby-tab-button-active { border-bottom-color: var(--theme-primary-color, #00a4dc); font-weight: bold; }
+        #VoeDlPage .voe-section { border: 1px solid GrayText; border-radius: 8px; padding: 24px; margin-bottom: 24px; background: color-mix(in srgb, currentColor 3%, transparent); }
+        #VoeDlPage .voe-grid { display: grid; grid-template-columns: 1.8fr 1fr; gap: 24px; }
+        #VoeDlPage .inputContainer { display: block; min-width: 0; margin: 12px 0; }
+        #VoeDlPage .inputContainer > input, #VoeDlPage select { display: block; width: 100%; margin-top: 10px; min-height: 44px; font-size: 14px; }
+        #VoeDlPage input[type=checkbox] { min-width: 24px; min-height: 24px; }
+        #VoeDlPage .emby-checkbox-label { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 16px 0; font-size: 14px; }
+        #VoeDlPage .voe-between { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+        #VoeDlPage button, #VoeDlPage summary { min-height: 44px; font-size: 14px; cursor: pointer; }
+        #VoeDlPage .voe-button { padding: 10px 16px; border-radius: 5px; }
+        #VoeDlPage :focus-visible { outline: 3px solid var(--theme-primary-color, #00a4dc); outline-offset: 3px; }
+        #VoeDlPage button:disabled { cursor: not-allowed; }
+        #VoeDlPage summary { padding: 12px 0; }
+        #VoeDlPage details { min-width: 0; }
+        #VoeDlPage .voe-actions { margin-top: 16px; }
+        #VoeDlPage #VoeDlMessage:not(:empty) { padding: 16px; margin: 16px 0; border: 1px solid GrayText; border-inline-start: 4px solid var(--theme-primary-color, #00a4dc); border-radius: 5px; overflow-wrap: anywhere; }
+        #VoeDlPage .voe-filters { display: flex; flex-wrap: wrap; gap: 4px; }
+        #VoeDlPage [data-filter] { background: transparent; color: inherit; border: 1px solid transparent; padding: 10px 14px; border-radius: 5px; }
+        #VoeDlPage [data-filter][aria-pressed=true] { border-color: GrayText; background: color-mix(in srgb, currentColor 10%, transparent); font-weight: bold; }
+        #VoeDlPage .voe-queue-heading { margin: 32px 0 16px; }
+        #VoeDlPage #VoeDlJobs { margin-top: 16px; border: 1px solid GrayText; border-radius: 8px; overflow: hidden; }
+        #VoeDlPage .voe-job { padding: 20px 24px; border-bottom: 1px solid GrayText; }
+        #VoeDlPage .voe-job:last-child { border-bottom: 0; }
+        #VoeDlPage .voe-job[data-status=Running] { border-inline-start: 3px solid var(--theme-primary-color, #00a4dc); background: color-mix(in srgb, currentColor 5%, transparent); }
+        #VoeDlPage .voe-status { border: 1px solid GrayText; padding: 4px 8px; border-radius: 4px; font-size: 12px; }
+        #VoeDlPage .voe-error { font-weight: bold; }
+        #VoeDlPage progress { display: block; width: 100%; height: 8px; margin: 20px 0 12px; accent-color: var(--theme-primary-color, #00a4dc); }
+        #VoeDlPage .voe-detail, #VoeDlPage .voe-path { overflow-wrap: anywhere; }
+        #VoeDlPage .voe-library { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 16px; margin: 12px 0; border: 1px solid GrayText; border-radius: 5px; }
+        #VoeDlPage .voe-custom { display: grid; grid-template-columns: 1fr 1.6fr auto auto; align-items: end; gap: 12px; }
+        #VoeDlPage .voe-custom button { margin-bottom: 12px; }
+        #VoeDlPage .voe-empty { text-align: center; padding: 40px 20px; }
+        #VoeDlPage footer { margin-top: 36px; padding: 20px 0; border-top: 1px solid GrayText; }
+        @media (max-width: 640px) {
+            #VoeDlPage .voe-grid, #VoeDlPage .voe-custom { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+            #VoeDlPage .voe-section, #VoeDlPage .voe-job { padding: 16px; }
+            #VoeDlPage .voe-logo { width: 48px; height: 48px; flex-basis: 48px; }
+            #VoeDlPage h1 { font-size: 24px; }
+        }
+        @media (prefers-reduced-motion: reduce) { #VoeDlPage * { animation: none !important; transition: none !important; } }
+    </style>
+    <div data-role="content"><div class="content-primary">
+        <header class="voe-heading">
+            <svg class="voe-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140.99 153.27" fill="none" role="img" aria-label="VOE cloud download logo">
+                <path d="M125.44,76.16l-78.8-45.5A31.09,31.09,0,0,0,0,57.6v91a31.09,31.09,0,0,0,46.64,26.93l78.8-45.5A31.09,31.09,0,0,0,125.44,76.16Z" transform="translate(0 -26.46)" fill="#0069FF"/>
+                <circle cx="59.5" cy="77.5" r="39.5" fill="#fff"/>
+                <svg x="35.5" y="53.5" width="48" height="48" viewBox="0 0 24 24" fill="#0069FF"><path d="M6.5,20q-2.27,0-3.89-1.57T1,14.58q0-1.95 1.18-3.47T5.25,9.15q0.43-1.8 2.13-3.43Q9.08,4.1 11,4.1q0.83,0 1.41,0.59Q13,5.27 13,6.1v6.05l1.6-1.55L16,12l-4,4L8,12l1.4-1.4L11,12.15V6.1Q9.1,6.45 8.05,7.94Q7,9.42 7,11H6.5q-1.45,0-2.47,1.02T3,14.5t1.03,2.48T6.5,18h12q1.05,0 1.78-0.73T21,15.5t-0.72-1.78T18.5,13H17V11q0-1.2-0.55-2.24Q15.9,7.72 15,7V4.67q1.85,0.88 2.93,2.59Q19,8.98 19,11q1.73,0.2 2.86,1.49T23,15.5q0,1.88-1.31,3.19T18.5,20H6.5ZM12,11.05Z"/></svg>
+            </svg>
+            <div><h1>VOE Downloader</h1><p class="voe-muted">From a link to your library. Download directly to your Jellyfin server.</p></div>
+        </header>
+        <div class="emby-tabs-slider" role="tablist" aria-label="VOE Downloader">
+            <button type="button" id="VoeDlDownloadsTab" class="emby-tab-button emby-tab-button-active" role="tab" aria-selected="true" aria-controls="VoeDlDownloadsPanel" data-voe-tab="downloads">Downloads</button>
+            <button type="button" id="VoeDlSettingsTab" class="emby-tab-button" role="tab" aria-selected="false" aria-controls="VoeDlSettingsPanel" data-voe-tab="settings" tabindex="-1">Settings</button>
         </div>
-        <script type="text/javascript">
-            var VoeDlConfig = {
-                pluginUniqueId: 'd604b54d-6b83-4e95-a6b8-b2cc4a8b183a',
-                apiRoot: 'VoeDL/Downloads'
-            };
-            var jellyfinLibraries = [];
-            var customDownloadPaths = [];
-            var jobRefreshTimer = null;
-            var jobRefreshInProgress = false;
-
-            function getLibraryProperty(library, propertyName) {
-                var camelCaseName = propertyName.charAt(0).toLowerCase() + propertyName.slice(1);
-                return library[propertyName] === undefined ? library[camelCaseName] : library[propertyName];
-            }
-
-            function createCustomPathId() {
-                return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(character) {
-                    var random = Math.random() * 16 | 0;
-                    var value = character === 'x' ? random : (random & 3 | 8);
-                    return value.toString(16);
-                });
-            }
-
-            function getLibraryDestinations() {
-                var destinations = [];
-                jellyfinLibraries.forEach(function(library) {
-                    var libraryId = getLibraryProperty(library, 'ItemId');
-                    var libraryName = getLibraryProperty(library, 'Name');
-                    var locations = getLibraryProperty(library, 'Locations');
-                    if (!libraryId || !libraryName || !Array.isArray(locations)) {
-                        return;
-                    }
-
-                    locations.forEach(function(path, index) {
-                        if (typeof path !== 'string' || !path.trim()) {
-                            return;
-                        }
-
-                        destinations.push({
-                            id: 'Library:' + libraryId + ':' + index,
-                            name: libraryName,
-                            path: path,
-                            label: locations.length > 1 ? libraryName + ' (' + path + ')' : libraryName
-                        });
-                    });
-                });
-                return destinations;
-            }
-
-            function renderJellyfinLibraries(error) {
-                var container = document.querySelector('#VoeDlLibraries');
-                container.innerHTML = '';
-                if (error) {
-                    container.textContent = 'Could not load Jellyfin libraries: ' + (error.message || String(error));
-                    return;
-                }
-
-                if (!jellyfinLibraries.length) {
-                    container.textContent = 'No Jellyfin libraries found. Add a library in Jellyfin or configure a custom destination.';
-                    return;
-                }
-
-                var list = document.createElement('ul');
-                jellyfinLibraries.forEach(function(library) {
-                    var name = getLibraryProperty(library, 'Name') || 'Unnamed library';
-                    var locations = getLibraryProperty(library, 'Locations');
-                    var entry = document.createElement('li');
-                    entry.textContent = name + ': ' + (Array.isArray(locations) && locations.length
-                        ? locations.join(', ')
-                        : 'No folders configured');
-                    list.appendChild(entry);
-                });
-                container.appendChild(list);
-            }
-
-            function renderDownloadDestinations() {
-                var select = document.querySelector('#DownloadDestination');
-                var selectedValue = select.value;
-                var availableValues = [];
-                select.innerHTML = '';
-
-                getLibraryDestinations().forEach(function(destination) {
-                    var option = document.createElement('option');
-                    option.value = destination.id;
-                    option.textContent = destination.label;
-                    select.appendChild(option);
-                    availableValues.push(option.value);
-                });
-
-                customDownloadPaths.forEach(function(destination) {
-                    if (!destination.Name || !destination.Name.trim() || !destination.Path || !destination.Path.trim()) {
-                        return;
-                    }
-
-                    var option = document.createElement('option');
-                    option.value = 'Custom:' + destination.Id;
-                    option.textContent = destination.Name.trim();
-                    select.appendChild(option);
-                    availableValues.push(option.value);
-                });
-
-                if (!availableValues.length) {
-                    var emptyOption = document.createElement('option');
-                    emptyOption.value = '';
-                    emptyOption.textContent = 'No download destinations available';
-                    emptyOption.disabled = true;
-                    select.appendChild(emptyOption);
-                    return;
-                }
-
-                select.value = availableValues.indexOf(selectedValue) >= 0
-                    ? selectedValue
-                    : availableValues[0];
-            }
-
-            function loadJellyfinLibraries() {
-                return ApiClient.ajax({
-                    type: 'GET',
-                    url: ApiClient.getUrl('Library/VirtualFolders'),
-                    dataType: 'json'
-                }).then(function(libraries) {
-                    if (!Array.isArray(libraries)) {
-                        throw new Error('Jellyfin returned an invalid library list.');
-                    }
-
-                    jellyfinLibraries = libraries;
-                    renderJellyfinLibraries();
-                    renderDownloadDestinations();
-                }).catch(function(error) {
-                    jellyfinLibraries = [];
-                    renderJellyfinLibraries(error);
-                    renderDownloadDestinations();
-                    return Promise.reject(error);
-                });
-            }
-
-            function selectDirectory(input, header) {
-                if (!window.Dashboard || typeof Dashboard.DirectoryBrowser !== 'function') {
-                    showVoeDlError(new Error('The Jellyfin folder picker is unavailable.'));
-                    return;
-                }
-
-                try {
-                    var picker = new Dashboard.DirectoryBrowser();
-                    picker.show({
-                        header: header,
-                        includeDirectories: true,
-                        includeFiles: false,
-                        path: input.value.trim() || undefined,
-                        callback: function(path) {
-                            input.value = path;
-                            input.dispatchEvent(new Event('input', { bubbles: true }));
-                            picker.close();
-                        }
-                    });
-                } catch (error) {
-                    showVoeDlError(error);
-                }
-            }
-
-            function renderCustomDownloadPaths() {
-                var container = document.querySelector('#CustomDownloadPaths');
-                container.innerHTML = '';
-
-                customDownloadPaths.forEach(function(destination, index) {
-                    var card = document.createElement('div');
-                    card.className = 'card padded';
-
-                    var nameContainer = document.createElement('div');
-                    nameContainer.className = 'inputContainer';
-                    var nameLabel = document.createElement('label');
-                    nameLabel.className = 'inputLabel inputLabelUnfocused';
-                    nameLabel.htmlFor = 'CustomDestinationName_' + destination.Id;
-                    nameLabel.textContent = 'Destination name';
-                    var nameInput = document.createElement('input');
-                    nameInput.id = nameLabel.htmlFor;
-                    nameInput.type = 'text';
-                    nameInput.setAttribute('is', 'emby-input');
-                    nameInput.value = destination.Name || '';
-                    nameInput.addEventListener('input', function() {
-                        destination.Name = nameInput.value;
-                        renderDownloadDestinations();
-                    });
-                    nameContainer.appendChild(nameLabel);
-                    nameContainer.appendChild(nameInput);
-
-                    var pathContainer = document.createElement('div');
-                    pathContainer.className = 'inputContainer';
-                    var pathLabel = document.createElement('label');
-                    pathLabel.className = 'inputLabel inputLabelUnfocused';
-                    pathLabel.htmlFor = 'CustomDestinationPath_' + destination.Id;
-                    pathLabel.textContent = 'Destination folder';
-                    var pathRow = document.createElement('div');
-                    pathRow.style.display = 'flex';
-                    pathRow.style.alignItems = 'center';
-                    pathRow.style.gap = '.5em';
-                    var pathInput = document.createElement('input');
-                    pathInput.id = pathLabel.htmlFor;
-                    pathInput.type = 'text';
-                    pathInput.setAttribute('is', 'emby-input');
-                    pathInput.style.flex = '1';
-                    pathInput.value = destination.Path || '';
-                    pathInput.addEventListener('input', function() {
-                        destination.Path = pathInput.value;
-                        renderDownloadDestinations();
-                    });
-
-                    var browseButton = document.createElement('button');
-                    browseButton.type = 'button';
-                    browseButton.className = 'emby-button raised';
-                    browseButton.setAttribute('aria-label', 'Browse for destination folder');
-                    browseButton.title = 'Browse folders';
-                    browseButton.innerHTML = '<span class="material-icons folder" aria-hidden="true"></span>';
-                    browseButton.addEventListener('click', function() {
-                        selectDirectory(pathInput, 'Select folder for ' + (destination.Name || 'custom destination'));
-                    });
-                    pathRow.appendChild(pathInput);
-                    pathRow.appendChild(browseButton);
-                    pathContainer.appendChild(pathLabel);
-                    pathContainer.appendChild(pathRow);
-
-                    var removeButton = document.createElement('button');
-                    removeButton.type = 'button';
-                    removeButton.className = 'emby-button raised';
-                    removeButton.textContent = 'Remove destination';
-                    removeButton.addEventListener('click', function() {
-                        customDownloadPaths.splice(index, 1);
-                        renderCustomDownloadPaths();
-                        renderDownloadDestinations();
-                    });
-
-                    card.appendChild(nameContainer);
-                    card.appendChild(pathContainer);
-                    card.appendChild(removeButton);
-                    container.appendChild(card);
-                });
-
-                renderDownloadDestinations();
-            }
-
-            document.querySelectorAll('[data-path-input]').forEach(function(button) {
-                button.addEventListener('click', function() {
-                    selectDirectory(
-                        document.querySelector('#' + button.getAttribute('data-path-input')),
-                        button.getAttribute('data-path-header')
-                    );
-                });
-            });
-
-            document.querySelector('#AddCustomDownloadPath').addEventListener('click', function() {
-                customDownloadPaths.push({ Id: createCustomPathId(), Name: '', Path: '' });
-                renderCustomDownloadPaths();
-            });
-
-            function voeDlApi(path, method, data) {
-                var request = {
-                    type: method,
-                    url: ApiClient.getUrl(path),
-                    data: data === undefined ? undefined : JSON.stringify(data),
-                    contentType: 'application/json'
-                };
-                if (method === 'GET' || method === 'POST') {
-                    request.dataType = 'json';
-                }
-                return ApiClient.ajax(request);
-            }
-
-            function renderVoeDlJobs(jobs) {
-                var target = document.querySelector('#VoeDlJobs');
-                var hasActiveJobs = jobs.some(function(job) {
-                    var status = getJobValue(job, 'status');
-                    return status === 'Queued' || status === 'Running';
-                });
-                updateJobRefreshTimer(hasActiveJobs);
-                target.innerHTML = '';
-                if (!jobs.length) {
-                    target.textContent = 'No downloads yet.';
-                    return;
-                }
-
-                jobs.forEach(function (job) {
-                    var row = document.createElement('div');
-                    row.className = 'card padded';
-                    var jobId = getJobValue(job, 'id');
-                    var jobStatus = getJobValue(job, 'status');
-                    var title = document.createElement('strong');
-                    title.textContent = getJobValue(job, 'title') || getJobValue(job, 'url') || 'Download';
-                    var mediaType = document.createElement('div');
-                    mediaType.className = 'secondaryText';
-                    mediaType.textContent = getJobValue(job, 'destinationName') || getJobValue(job, 'mediaType') || 'Movies';
-                    var status = document.createElement('div');
-                    var progressPercent = getJobValue(job, 'progressPercent');
-                    status.textContent = (jobStatus || 'Unknown')
-                        + (progressPercent == null ? '' : ' — ' + Math.floor(progressPercent) + '%');
-                    var detail = document.createElement('div');
-                    detail.textContent = getJobValue(job, 'message') || '';
-                    row.appendChild(title);
-                    row.appendChild(mediaType);
-                    row.appendChild(status);
-                    row.appendChild(detail);
-                    if (jobStatus === 'Queued' || jobStatus === 'Running') {
-                        var cancel = document.createElement('button');
-                        cancel.type = 'button';
-                        cancel.className = 'emby-button raised';
-                        cancel.textContent = 'Cancel';
-                        cancel.addEventListener('click', function () {
-                            voeDlApi(VoeDlConfig.apiRoot + '/' + encodeURIComponent(jobId), 'DELETE')
-                                .then(loadVoeDlJobs)
-                                .catch(showVoeDlError);
-                        });
-                        row.appendChild(cancel);
-                    }
-                    target.appendChild(row);
-                });
-            }
-
-            function getJobValue(job, name) {
-                if (job[name] !== undefined) {
-                    return job[name];
-                }
-
-                var pascalName = name.charAt(0).toUpperCase() + name.slice(1);
-                return job[pascalName];
-            }
-
-            function updateJobRefreshTimer(hasActiveJobs) {
-                if (hasActiveJobs && jobRefreshTimer === null) {
-                    jobRefreshTimer = window.setInterval(function() {
-                        if (jobRefreshInProgress || document.hidden) {
-                            return;
-                        }
-
-                        jobRefreshInProgress = true;
-                        loadVoeDlJobs().then(function() {
-                            jobRefreshInProgress = false;
-                        }, function(error) {
-                            jobRefreshInProgress = false;
-                            showVoeDlError(error);
-                        });
-                    }, 3000);
-                } else if (!hasActiveJobs && jobRefreshTimer !== null) {
-                    window.clearInterval(jobRefreshTimer);
-                    jobRefreshTimer = null;
-                }
-            }
-
-            function showVoeDlError(error) {
-                var message = document.querySelector('#VoeDlMessage');
-                if (error && typeof error.status === 'number' && typeof error.text === 'function') {
-                    var statusMessage = 'Request failed with HTTP ' + error.status
-                        + (error.statusText ? ' ' + error.statusText : '');
-                    message.textContent = statusMessage;
-                    error.text().then(function(responseText) {
-                        if (responseText.trim()) {
-                            message.textContent = statusMessage + ': ' + responseText.trim();
-                        }
-                    }, function() {
-                        message.textContent = statusMessage;
-                    });
-                    return;
-                }
-
-                message.textContent = error && error.message ? error.message : String(error);
-            }
-
-            function loadVoeDlJobs() {
-                return voeDlApi(VoeDlConfig.apiRoot, 'GET')
-                    .then(renderVoeDlJobs)
-                    .catch(showVoeDlError);
-            }
-
-            window.addEventListener('pagehide', function() {
-                updateJobRefreshTimer(false);
-            });
-
-            function activateVoeTab(tabName, focusTab) {
-                document.querySelectorAll('[data-voe-tab]').forEach(function (tab) {
-                    var isSelected = tab.getAttribute('data-voe-tab') === tabName;
-                    tab.setAttribute('aria-selected', isSelected ? 'true' : 'false');
-                    tab.tabIndex = isSelected ? 0 : -1;
-                    tab.classList.toggle('emby-tab-button-active', isSelected);
-                    if (isSelected && focusTab) {
-                        tab.focus();
-                    }
-                });
-                document.querySelectorAll('[data-voe-panel]').forEach(function (panel) {
-                    var isSelected = panel.getAttribute('data-voe-panel') === tabName;
-                    panel.classList.toggle('is-active', isSelected);
-                    panel.hidden = !isSelected;
-                });
-            }
-
-            document.querySelectorAll('[data-voe-tab]').forEach(function (tab) {
-                tab.addEventListener('click', function () {
-                    activateVoeTab(tab.getAttribute('data-voe-tab'), false);
-                });
-                tab.addEventListener('keydown', function (event) {
-                    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key === 'Home' || event.key === 'End') {
-                        event.preventDefault();
-                        var tabs = Array.from(document.querySelectorAll('[data-voe-tab]'));
-                        var currentIndex = tabs.indexOf(tab);
-                        var nextIndex = event.key === 'Home'
-                            ? 0
-                            : event.key === 'End'
-                                ? tabs.length - 1
-                                : (currentIndex + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
-                        activateVoeTab(tabs[nextIndex].getAttribute('data-voe-tab'), true);
-                    }
-                });
-            });
-
-            activateVoeTab('downloads', false);
-
-            document.querySelector('#VoeDlPage')
-                .addEventListener('pageshow', function() {
-                    var selectedTab = document.querySelector('[data-voe-tab][aria-selected="true"]');
-                    activateVoeTab(selectedTab ? selectedTab.getAttribute('data-voe-tab') : 'downloads', false);
-                    Dashboard.showLoadingMsg();
-                    ApiClient.getPluginConfiguration(VoeDlConfig.pluginUniqueId)
-                        .then(function(config) {
-                            document.querySelector('#CreateMovieSubfolder').checked = !!config.CreateMovieSubfolder;
-                            document.querySelector('#TmdbApiAccessToken').value = '';
-                            document.querySelector('#ClearTmdbApiAccessToken').checked = false;
-                            document.querySelector('#TmdbLanguage').value = config.TmdbLanguage || 'de-DE';
-                            customDownloadPaths = Array.isArray(config.CustomDownloadPaths)
-                                ? config.CustomDownloadPaths.map(function(destination) {
-                                    return {
-                                        Id: destination.Id || createCustomPathId(),
-                                        Name: destination.Name || '',
-                                        Path: destination.Path || ''
-                                    };
-                                })
-                                : [];
-                            var ffmpegPath = (config.FfmpegPath || '').trim();
-                            document.querySelector('#FfmpegPath').value = ffmpegPath.toLowerCase() === 'ffmpeg' ? '' : ffmpegPath;
-                            return loadJellyfinLibraries()
-                                .catch(function(error) {
-                                    showVoeDlError(error);
-                                })
-                                .then(function() {
-                                    renderCustomDownloadPaths();
-                                    return loadVoeDlJobs();
-                                });
-                        })
-                        .then(function () { Dashboard.hideLoadingMsg(); })
-                        .catch(function (error) { Dashboard.hideLoadingMsg(); showVoeDlError(error); });
-                });
-
-            document.querySelector('#VoeDlConfigForm')
-                .addEventListener('submit', function(e) {
-                Dashboard.showLoadingMsg();
-                ApiClient.getPluginConfiguration(VoeDlConfig.pluginUniqueId).then(function (config) {
-                    config.CustomDownloadPaths = customDownloadPaths.map(function(destination) {
-                        return {
-                            Id: destination.Id,
-                            Name: destination.Name.trim(),
-                            Path: destination.Path.trim()
-                        };
-                    });
-                    config.CreateMovieSubfolder = document.querySelector('#CreateMovieSubfolder').checked;
-                    config.FfmpegPath = document.querySelector('#FfmpegPath').value.trim();
-                    var tmdbToken = document.querySelector('#TmdbApiAccessToken').value.trim();
-                    if (document.querySelector('#ClearTmdbApiAccessToken').checked) {
-                        config.TmdbApiAccessToken = '';
-                    } else if (tmdbToken) {
-                        config.TmdbApiAccessToken = tmdbToken;
-                    }
-                    config.TmdbLanguage = document.querySelector('#TmdbLanguage').value.trim() || 'de-DE';
-                    ApiClient.updatePluginConfiguration(VoeDlConfig.pluginUniqueId, config).then(function (result) {
-                        Dashboard.processPluginConfigurationUpdateResult(result);
-                    }).catch(function (error) { Dashboard.hideLoadingMsg(); showVoeDlError(error); });
-                }).catch(function (error) { Dashboard.hideLoadingMsg(); showVoeDlError(error); });
-
-                e.preventDefault();
-                return false;
-            });
-
-            document.querySelector('#VoeDlDownloadForm').addEventListener('submit', function(e) {
-                e.preventDefault();
-                var url = document.querySelector('#VoeUrl').value.trim();
-                var title = document.querySelector('#VoeTitle').value.trim();
-                var destinationId = document.querySelector('#DownloadDestination').value;
-                voeDlApi(VoeDlConfig.apiRoot, 'POST', { url: url, title: title || null, destinationId: destinationId })
-                    .then(function () {
-                        document.querySelector('#VoeUrl').value = '';
-                        document.querySelector('#VoeTitle').value = '';
-                        document.querySelector('#VoeDlMessage').textContent = 'Download added to the queue.';
-                        return loadVoeDlJobs();
-                    })
-                    .catch(showVoeDlError);
-            });
-
-            document.querySelector('#VoeDlRefresh').addEventListener('click', loadVoeDlJobs);
-            document.querySelector('#VoeDlClear').addEventListener('click', function() {
-                voeDlApi(VoeDlConfig.apiRoot + '/Inactive', 'DELETE')
-                    .then(loadVoeDlJobs)
-                    .catch(showVoeDlError);
-            });
-
-            setInterval(loadVoeDlJobs, 5000);
-        </script>
-    </div>
+        <div id="VoeDlMessage" role="status"></div>
+        <section id="VoeDlDownloadsPanel" role="tabpanel" aria-labelledby="VoeDlDownloadsTab" data-voe-panel="downloads">
+            <section class="voe-section">
+                <h2>New download</h2>
+                <form id="VoeDlDownloadForm">
+                    <div class="voe-grid">
+                        <div class="inputContainer"><label class="inputLabel" for="VoeUrl">Video URL</label><input id="VoeUrl" type="url" is="emby-input" required placeholder="https://voe.sx/..." aria-describedby="VoeDlUrlHint"><p id="VoeDlUrlHint" class="voe-muted">Paste a VOE video or compatible player link.</p></div>
+                        <div class="inputContainer"><label class="inputLabel" for="DownloadDestination">Save to</label><select id="DownloadDestination" is="emby-select" required aria-describedby="VoeDlDestinationPath"><option value="">Loading destinations...</option></select><p id="VoeDlDestinationPath" class="voe-muted voe-path"></p></div>
+                    </div>
+                    <div class="voe-between">
+                        <details><summary>Optional title</summary><label class="inputContainer" for="VoeTitle">Custom title<input id="VoeTitle" type="text" is="emby-input" placeholder="Leave blank to use the source title"></label></details>
+                        <button id="VoeDlAdd" type="submit" is="emby-button" class="raised button-submit voe-button" disabled>Add to queue</button>
+                    </div>
+                </form>
+            </section>
+            <div class="voe-between voe-queue-heading"><h2>Download queue <span id="VoeDlQueueCount" class="voe-muted"></span></h2><span class="voe-muted">Updates automatically · One download at a time</span></div>
+            <div class="voe-between">
+                <div class="voe-filters" role="group" aria-label="Filter downloads">
+                    <button type="button" data-filter="All" aria-pressed="true">All</button><button type="button" data-filter="Active" aria-pressed="false">Active</button><button type="button" data-filter="Queued" aria-pressed="false">Queued</button><button type="button" data-filter="Finished" aria-pressed="false">Finished</button>
+                </div>
+                <button id="VoeDlRefresh" type="button" is="emby-button" class="voe-button">Refresh</button>
+            </div>
+            <div id="VoeDlJobs"><p class="voe-empty">Loading download queue...</p></div>
+            <div class="voe-between voe-actions"><p class="voe-muted">Queue and history are cleared when Jellyfin restarts.</p><button id="VoeDlClear" type="button" is="emby-button" class="voe-button" disabled>Clear finished</button></div>
+        </section>
+        <section id="VoeDlSettingsPanel" role="tabpanel" aria-labelledby="VoeDlSettingsTab" data-voe-panel="settings" hidden>
+            <form id="VoeDlConfigForm">
+                <section class="voe-section"><h2>Download destinations</h2><p class="voe-muted">Jellyfin libraries are available automatically. Manage their folders in Jellyfin.</p><div id="VoeDlLibraries">Loading libraries...</div>
+                    <div class="voe-between voe-actions"><h3>Custom destinations</h3><button id="AddCustomDownloadPath" type="button" is="emby-button" class="voe-button">Add destination</button></div>
+                    <div id="CustomDownloadPaths"></div><p class="voe-muted">Folders must be writable by the Jellyfin service account. Save before using a new destination.</p>
+                </section>
+                <section class="voe-section"><h2>File organization</h2><label class="emby-checkbox-label"><input id="CreateMovieSubfolder" type="checkbox" is="emby-checkbox"><span>Create a title subfolder for unmatched movies</span></label><p class="voe-muted">TMDB-matched movies always use a title-and-year folder. Matched episodes use series and season folders.</p></section>
+                <section class="voe-section"><h2>Metadata matching</h2><p class="voe-muted">Match movies and episodes with TMDB, use Jellyfin-compatible names, and create NFO sidecars. Unmatched titles keep their original name. Existing NFO files are never overwritten.</p>
+                    <div class="voe-grid"><label class="inputContainer" for="TmdbApiAccessToken">TMDB Read Access Token (v4)<input id="TmdbApiAccessToken" type="password" is="emby-input" autocomplete="new-password" aria-describedby="VoeDlTokenHint"><span id="VoeDlTokenHint" class="fieldDescription">Optional. Leave blank to keep the saved token.</span></label><label class="inputContainer" for="TmdbLanguage">Metadata language<input id="TmdbLanguage" type="text" is="emby-input" placeholder="de-DE"></label></div>
+                    <label class="emby-checkbox-label"><input id="ClearTmdbApiAccessToken" type="checkbox" is="emby-checkbox"><span>Remove saved token and disable metadata matching</span></label>
+                </section>
+                <details class="voe-section"><summary>Advanced</summary><label class="inputContainer" for="FfmpegPath">FFmpeg path override<input id="FfmpegPath" type="text" is="emby-input" placeholder="Automatic (Jellyfin FFmpeg)"><span class="fieldDescription">Leave blank to use Jellyfin's configured FFmpeg executable.</span></label></details>
+                <div class="voe-between"><span id="VoeDlSaveState" role="status" class="voe-muted">All changes saved</span><button id="VoeDlSave" type="submit" is="emby-button" class="raised button-submit voe-button" disabled>Save settings</button></div>
+            </form>
+        </section>
+        <footer class="voe-muted">VOE Downloader · Made for Jellyfin</footer>
+    </div></div>
+</div>
 </body>
 </html>

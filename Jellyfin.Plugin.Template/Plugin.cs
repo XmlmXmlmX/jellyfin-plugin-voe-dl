@@ -47,6 +47,11 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
                 EnableInMainMenu = true,
                 MenuIcon = "cloud_download",
                 EmbeddedResourcePath = string.Format(CultureInfo.InvariantCulture, "{0}.Configuration.configPage.html", GetType().Namespace)
+            },
+            new PluginPageInfo
+            {
+                Name = "voe-config.js",
+                EmbeddedResourcePath = GetType().Namespace + ".Configuration.configPage.js"
             }
         ];
     }

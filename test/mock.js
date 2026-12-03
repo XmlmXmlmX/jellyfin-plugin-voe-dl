@@ -407,11 +407,14 @@ fetch(pageUrl)
             }).join(''),
             '<script>(', mockRuntime.toString(), ')();</script>'
         ].join('');
-        var html = pluginHtml.replace('</head>', injected + '</head>');
+        var controllerUrl = new URL('../Jellyfin.Plugin.Template/Configuration/configPage.js', location.href).href;
+        var controller = '<script type="module">import Controller from ' + JSON.stringify(controllerUrl)
+            + '; const page = document.querySelector("#VoeDlPage"); new Controller(page); page.dispatchEvent(new Event("viewshow"));</script>';
+        var html = pluginHtml.replace('</head>', injected + '</head>').replace('</body>', controller + '</body>');
         frame.addEventListener('load', function() {
             var page = frame.contentDocument.querySelector('#VoeDlPage');
             if (page) {
-                page.dispatchEvent(new frame.contentWindow.Event('pageshow'));
+                page.dataset.mock = 'true';
             }
         }, { once: true });
         frame.srcdoc = html;
