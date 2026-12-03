@@ -341,7 +341,7 @@ public sealed class DownloadQueueService : BackgroundService
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, source.MediaUri);
         request.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36");
-        request.Headers.Referrer = new Uri("https://voe.sx/");
+        request.Headers.Referrer = source.ReferrerUri;
         using var response = await _httpClientFactory.CreateClient("VoeDownloader")
             .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, job.CancellationToken).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
@@ -388,6 +388,8 @@ public sealed class DownloadQueueService : BackgroundService
         startInfo.ArgumentList.Add("-y");
         startInfo.ArgumentList.Add("-user_agent");
         startInfo.ArgumentList.Add("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36");
+        startInfo.ArgumentList.Add("-headers");
+        startInfo.ArgumentList.Add("Referer: " + source.ReferrerUri.AbsoluteUri + "\r\n");
         startInfo.ArgumentList.Add("-i");
         startInfo.ArgumentList.Add(source.MediaUri.AbsoluteUri);
         startInfo.ArgumentList.Add("-c");

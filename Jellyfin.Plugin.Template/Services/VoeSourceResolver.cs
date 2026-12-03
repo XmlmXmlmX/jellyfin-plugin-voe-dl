@@ -18,10 +18,16 @@ namespace Jellyfin.Plugin.VoeDl.Services;
 /// </summary>
 public sealed class VoeSourceResolver
 {
+    private const int MaximumPageDepth = 5;
+
     private static readonly string[] ObfuscationPatterns = ["@$", "^^", "~@", "%?", "*~", "!!", "#&"];
 
     private static readonly Regex MediaUrlRegex = new(
         @"(https?://[^""'\s<>]+?\.(?:mp4|m3u8|webm|mkv|mov|avi)(?:\?[^""'\s<>]*)?)",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static readonly Regex ClientRedirectRegex = new(
+        @"(?:window\.)?location(?:\.href)?\s*(?:=\s*|\.replace\(\s*|\.assign\(\s*)['""](?<url>[^'"";]+)",
         RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private readonly HttpClient _httpClient;
@@ -53,23 +59,27 @@ public sealed class VoeSourceResolver
         {
             EnsureSafeUri(inputUri);
             var directTitle = Uri.UnescapeDataString(System.IO.Path.GetFileNameWithoutExtension(inputUri.AbsolutePath));
-            return new ResolvedVoeSource(inputUri, directType, string.IsNullOrWhiteSpace(directTitle) ? "voe-video" : directTitle);
-        }
-
-        if (!IsVoeHost(inputUri.Host))
-        {
-            throw new InvalidOperationException("Only VOE pages and direct video URLs are supported.");
+            return new ResolvedVoeSource(
+                inputUri,
+                directType,
+                string.IsNullOrWhiteSpace(directTitle) ? "voe-video" : directTitle,
+                GetReferrerUri(inputUri));
         }
 
         return await ResolvePageAsync(inputUri, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<ResolvedVoeSource> ResolvePageAsync(Uri pageUri, CancellationToken cancellationToken)
+    private async Task<ResolvedVoeSource> ResolvePageAsync(Uri pageUri, CancellationToken cancellationToken, int pageDepth = 0)
     {
+        if (pageDepth >= MaximumPageDepth)
+        {
+            throw new InvalidOperationException("The video page contains too many nested player pages.");
+        }
+
         EnsureSafeUri(pageUri);
         using var request = new HttpRequestMessage(HttpMethod.Get, pageUri);
         request.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36");
-        request.Headers.Referrer = new Uri("https://voe.sx/");
+        request.Headers.Referrer = new Uri(pageUri.GetLeftPart(UriPartial.Authority) + "/");
 
         using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
@@ -86,6 +96,18 @@ public sealed class VoeSourceResolver
         var document = await context.OpenAsync(requestContext => requestContext.Content(pageHtml), cancellationToken).ConfigureAwait(false) as IHtmlDocument
             ?? throw new InvalidOperationException("Could not read the VOE page.");
         var title = GetTitle(document, finalUri);
+
+        var redirectUri = GetClientRedirect(document, finalUri);
+        if (redirectUri is not null)
+        {
+            EnsureSafeUri(redirectUri);
+            if (TryGetMediaType(redirectUri, out var redirectMediaType))
+            {
+                return new ResolvedVoeSource(redirectUri, redirectMediaType, title, GetReferrerUri(finalUri));
+            }
+
+            return await ResolvePageAsync(redirectUri, cancellationToken, pageDepth + 1).ConfigureAwait(false);
+        }
 
         var source = ExtractFromSources(pageHtml);
         if (source is null)
@@ -127,7 +149,7 @@ public sealed class VoeSourceResolver
         {
             var mediaUri = ResolveMediaUri(source.Value.Url, finalUri);
             EnsureSafeUri(mediaUri);
-            return new ResolvedVoeSource(mediaUri, source.Value.Type, title);
+            return new ResolvedVoeSource(mediaUri, source.Value.Type, title, GetReferrerUri(finalUri));
         }
 
         var iframe = document.QuerySelector("iframe")?.GetAttribute("src");
@@ -137,16 +159,27 @@ public sealed class VoeSourceResolver
             EnsureSafeUri(iframeUri);
             if (TryGetMediaType(iframeUri, out var iframeType))
             {
-                return new ResolvedVoeSource(iframeUri, iframeType, title);
+                return new ResolvedVoeSource(iframeUri, iframeType, title, GetReferrerUri(finalUri));
             }
 
-            if (IsVoeHost(iframeUri.Host))
-            {
-                return await ResolvePageAsync(iframeUri, cancellationToken).ConfigureAwait(false);
-            }
+            return await ResolvePageAsync(iframeUri, cancellationToken, pageDepth + 1).ConfigureAwait(false);
         }
 
         throw new InvalidOperationException("No supported video source was found on the VOE page.");
+    }
+
+    private static Uri? GetClientRedirect(IHtmlDocument document, Uri baseUri)
+    {
+        foreach (var script in document.Scripts)
+        {
+            var redirect = ClientRedirectRegex.Match(script.InnerHtml);
+            if (redirect.Success)
+            {
+                return ResolveMediaUri(redirect.Groups["url"].Value, baseUri);
+            }
+        }
+
+        return null;
     }
 
     private static async Task<string> ReadLimitedAsync(HttpContent content, int maximumBytes, CancellationToken cancellationToken)
@@ -518,6 +551,11 @@ public sealed class VoeSourceResolver
             : title.Trim();
     }
 
+    private static Uri GetReferrerUri(Uri uri)
+    {
+        return new Uri(uri.GetLeftPart(UriPartial.Authority) + "/");
+    }
+
     private static bool TryGetMediaType(Uri uri, out string mediaType)
     {
         var extension = System.IO.Path.GetExtension(uri.AbsolutePath);
@@ -531,14 +569,6 @@ public sealed class VoeSourceResolver
         return value.Contains(".m3u8", StringComparison.OrdinalIgnoreCase) || value.Contains("application/vnd.apple.mpegurl", StringComparison.OrdinalIgnoreCase)
             ? "hls"
             : "mp4";
-    }
-
-    private static bool IsVoeHost(string host)
-    {
-        return host.Equals("voe.sx", StringComparison.OrdinalIgnoreCase)
-            || host.EndsWith(".voe.sx", StringComparison.OrdinalIgnoreCase)
-            || host.Equals("voe.to", StringComparison.OrdinalIgnoreCase)
-            || host.EndsWith(".voe.to", StringComparison.OrdinalIgnoreCase);
     }
 
     private static void EnsureSafeUri(Uri uri)

@@ -360,14 +360,14 @@ var mockRuntime = function() {
                 var body = JSON.parse(request.data);
                 var destinationId = body.destinationId || body.mediaType || 'Movie';
                 var job = {
-                    id: String(Date.now()) + '-' + Math.random().toString(16).slice(2),
-                    url: body.url,
-                    title: body.title,
-                    destinationName: getDestinationName(destinationId),
-                    mediaType: destinationId,
-                    status: 'Queued',
-                    progressPercent: null,
-                    message: 'Mock only: this preview does not download videos.'
+                    Id: String(Date.now()) + '-' + Math.random().toString(16).slice(2),
+                    Url: body.url,
+                    Title: body.title,
+                    DestinationName: getDestinationName(destinationId),
+                    MediaType: destinationId,
+                    Status: 'Queued',
+                    ProgressPercent: null,
+                    Message: 'Mock only: this preview does not download videos.'
                 };
                 jobs.unshift(job);
                 return Promise.resolve(job);
@@ -376,11 +376,11 @@ var mockRuntime = function() {
                 var suffix = request.url.split('/').pop();
                 if (suffix === 'Inactive') {
                     jobs = jobs.filter(function(job) {
-                        return job.status === 'Queued' || job.status === 'Running';
+                        return job.Status === 'Queued' || job.Status === 'Running';
                     });
                 } else {
                     jobs = jobs.filter(function(job) {
-                        return job.id !== suffix;
+                        return job.Id !== suffix;
                     });
                 }
                 return Promise.resolve();

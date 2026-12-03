@@ -342,7 +342,8 @@
             function renderVoeDlJobs(jobs) {
                 var target = document.querySelector('#VoeDlJobs');
                 var hasActiveJobs = jobs.some(function(job) {
-                    return job.status === 'Queued' || job.status === 'Running';
+                    var status = getJobValue(job, 'status');
+                    return status === 'Queued' || status === 'Running';
                 });
                 updateJobRefreshTimer(hasActiveJobs);
                 target.innerHTML = '';
@@ -354,26 +355,30 @@
                 jobs.forEach(function (job) {
                     var row = document.createElement('div');
                     row.className = 'card padded';
+                    var jobId = getJobValue(job, 'id');
+                    var jobStatus = getJobValue(job, 'status');
                     var title = document.createElement('strong');
-                    title.textContent = job.title || job.url;
+                    title.textContent = getJobValue(job, 'title') || getJobValue(job, 'url') || 'Download';
                     var mediaType = document.createElement('div');
                     mediaType.className = 'secondaryText';
-                    mediaType.textContent = job.destinationName || job.mediaType || 'Movies';
+                    mediaType.textContent = getJobValue(job, 'destinationName') || getJobValue(job, 'mediaType') || 'Movies';
                     var status = document.createElement('div');
-                    status.textContent = job.status + (job.progressPercent == null ? '' : ' — ' + Math.floor(job.progressPercent) + '%');
+                    var progressPercent = getJobValue(job, 'progressPercent');
+                    status.textContent = (jobStatus || 'Unknown')
+                        + (progressPercent == null ? '' : ' — ' + Math.floor(progressPercent) + '%');
                     var detail = document.createElement('div');
-                    detail.textContent = job.message || '';
+                    detail.textContent = getJobValue(job, 'message') || '';
                     row.appendChild(title);
                     row.appendChild(mediaType);
                     row.appendChild(status);
                     row.appendChild(detail);
-                    if (job.status === 'Queued' || job.status === 'Running') {
+                    if (jobStatus === 'Queued' || jobStatus === 'Running') {
                         var cancel = document.createElement('button');
                         cancel.type = 'button';
                         cancel.className = 'emby-button raised';
                         cancel.textContent = 'Cancel';
                         cancel.addEventListener('click', function () {
-                            voeDlApi(VoeDlConfig.apiRoot + '/' + encodeURIComponent(job.id), 'DELETE')
+                            voeDlApi(VoeDlConfig.apiRoot + '/' + encodeURIComponent(jobId), 'DELETE')
                                 .then(loadVoeDlJobs)
                                 .catch(showVoeDlError);
                         });
@@ -381,6 +386,15 @@
                     }
                     target.appendChild(row);
                 });
+            }
+
+            function getJobValue(job, name) {
+                if (job[name] !== undefined) {
+                    return job[name];
+                }
+
+                var pascalName = name.charAt(0).toUpperCase() + name.slice(1);
+                return job[pascalName];
             }
 
             function updateJobRefreshTimer(hasActiveJobs) {
