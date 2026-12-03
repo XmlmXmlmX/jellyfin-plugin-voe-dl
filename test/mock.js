@@ -2,6 +2,10 @@
 
 var frame = document.querySelector('#preview');
 var pageUrl = '../Jellyfin.Plugin.Template/Configuration/configPage.html';
+var themeStylesheets = [
+    'https://media.sebastianhoesl.online/web/themes/dark/theme.css',
+    'https://cdn.jsdelivr.net/gh/nemesbak/jellyfin-nebula@main/nebula.css'
+];
 
 var mockStyles = `
     :root {
@@ -361,6 +365,9 @@ fetch(pageUrl)
     .then(function(pluginHtml) {
         var injected = [
             '<style>', mockStyles, '</style>',
+            themeStylesheets.map(function(stylesheet) {
+                return '<link rel="stylesheet" href="' + stylesheet + '">';
+            }).join(''),
             '<script>(', mockRuntime.toString(), ')();</script>'
         ].join('');
         var html = pluginHtml.replace('</head>', injected + '</head>');

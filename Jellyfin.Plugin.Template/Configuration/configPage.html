@@ -45,8 +45,8 @@
 
                     <h2>Downloads</h2>
                     <div id="VoeDlJobs"></div>
-                    <button id="VoeDlRefresh" is="emby-button" type="button" class="emby-button"><span>Refresh</span></button>
-                    <button id="VoeDlClear" is="emby-button" type="button" class="emby-button"><span>Clear finished jobs</span></button>
+                    <button id="VoeDlRefresh" is="emby-button" type="button" class="emby-button raised"><span>Refresh</span></button>
+                    <button id="VoeDlClear" is="emby-button" type="button" class="emby-button raised"><span>Clear finished jobs</span></button>
                 </section>
                 <section id="VoeDlSettingsPanel" class="tabContent" role="tabpanel" aria-labelledby="VoeDlSettingsTab" data-voe-panel="settings" hidden>
                     <form id="VoeDlConfigForm">
@@ -56,7 +56,7 @@
                             <label class="inputLabel inputLabelUnfocused" for="MovieDownloadPath">Movies folder</label>
                             <div style="display:flex;align-items:center;gap:.5em;">
                                 <input id="MovieDownloadPath" name="MovieDownloadPath" type="text" is="emby-input" style="flex:1;" />
-                                <button is="emby-button" type="button" class="emby-button" data-path-input="MovieDownloadPath" data-path-header="Select the movies folder" aria-label="Browse for movies folder" title="Browse folders"><span class="material-icons folder" aria-hidden="true"></span></button>
+                                <button is="emby-button" type="button" class="emby-button raised" data-path-input="MovieDownloadPath" data-path-header="Select the movies folder" aria-label="Browse for movies folder" title="Browse folders"><span class="material-icons folder" aria-hidden="true"></span></button>
                             </div>
                             <div class="fieldDescription">Folder used by the Movies destination. Leave blank to use the fallback folder.</div>
                         </div>
@@ -64,7 +64,7 @@
                             <label class="inputLabel inputLabelUnfocused" for="SeriesDownloadPath">Series folder</label>
                             <div style="display:flex;align-items:center;gap:.5em;">
                                 <input id="SeriesDownloadPath" name="SeriesDownloadPath" type="text" is="emby-input" style="flex:1;" />
-                                <button is="emby-button" type="button" class="emby-button" data-path-input="SeriesDownloadPath" data-path-header="Select the series folder" aria-label="Browse for series folder" title="Browse folders"><span class="material-icons folder" aria-hidden="true"></span></button>
+                                <button is="emby-button" type="button" class="emby-button raised" data-path-input="SeriesDownloadPath" data-path-header="Select the series folder" aria-label="Browse for series folder" title="Browse folders"><span class="material-icons folder" aria-hidden="true"></span></button>
                             </div>
                             <div class="fieldDescription">Folder used by the Series destination. Leave blank to use the fallback folder.</div>
                         </div>
@@ -72,14 +72,14 @@
                             <label class="inputLabel inputLabelUnfocused" for="DownloadPath">Fallback download path</label>
                             <div style="display:flex;align-items:center;gap:.5em;">
                                 <input id="DownloadPath" name="DownloadPath" type="text" is="emby-input" style="flex:1;" />
-                                <button is="emby-button" type="button" class="emby-button" data-path-input="DownloadPath" data-path-header="Select the fallback folder" aria-label="Browse for fallback folder" title="Browse folders"><span class="material-icons folder" aria-hidden="true"></span></button>
+                                <button is="emby-button" type="button" class="emby-button raised" data-path-input="DownloadPath" data-path-header="Select the fallback folder" aria-label="Browse for fallback folder" title="Browse folders"><span class="material-icons folder" aria-hidden="true"></span></button>
                             </div>
                             <div class="fieldDescription">Fallback used when the selected destination has no specific path. Leave blank to use the plugin data directory.</div>
                         </div>
                         <h2>Custom destinations</h2>
                         <p>Add named folders here; save settings to make them available in the download destination list.</p>
                         <div id="CustomDownloadPaths"></div>
-                        <button id="AddCustomDownloadPath" is="emby-button" type="button" class="emby-button"><span>Add custom destination</span></button>
+                        <button id="AddCustomDownloadPath" is="emby-button" type="button" class="emby-button raised"><span>Add custom destination</span></button>
                         <label class="emby-checkbox-label">
                             <input id="CreateMovieSubfolder" name="CreateMovieSubfolder" type="checkbox" is="emby-checkbox" />
                             <span class="checkboxLabel">Create a title subfolder for movie downloads</span>
@@ -215,7 +215,7 @@
 
                     var browseButton = document.createElement('button');
                     browseButton.type = 'button';
-                    browseButton.className = 'emby-button';
+                    browseButton.className = 'emby-button raised';
                     browseButton.setAttribute('aria-label', 'Browse for destination folder');
                     browseButton.title = 'Browse folders';
                     browseButton.innerHTML = '<span class="material-icons folder" aria-hidden="true"></span>';
@@ -229,7 +229,7 @@
 
                     var removeButton = document.createElement('button');
                     removeButton.type = 'button';
-                    removeButton.className = 'emby-button';
+                    removeButton.className = 'emby-button raised';
                     removeButton.textContent = 'Remove destination';
                     removeButton.addEventListener('click', function() {
                         customDownloadPaths.splice(index, 1);
@@ -296,7 +296,7 @@
                     if (job.status === 'Queued' || job.status === 'Running') {
                         var cancel = document.createElement('button');
                         cancel.type = 'button';
-                        cancel.className = 'emby-button';
+                        cancel.className = 'emby-button raised';
                         cancel.textContent = 'Cancel';
                         cancel.addEventListener('click', function () {
                             voeDlApi(VoeDlConfig.apiRoot + '/' + encodeURIComponent(job.id), 'DELETE')
