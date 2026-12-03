@@ -17,7 +17,7 @@ The plugin configuration page and in-memory download queue are implemented. The 
 ## Compatibility
 
 - Jellyfin 10.11.x (built against Jellyfin 10.11.5)
-- .NET 9
+- .NET 10
 - Jellyfin's FFmpeg executable configured on the server for HLS stream handling once download execution is connected
 
 ## Install from the Jellyfin plugin catalog
@@ -47,7 +47,7 @@ The plugin page is split into **Downloads** and **Settings** tabs. Choose **Movi
 
 ## Build from source
 
-Install the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet), then build the plugin project:
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet), then build the plugin project:
 
 ```shell
 dotnet build Jellyfin.Plugin.Template/Jellyfin.Plugin.Template.csproj --configuration Release
@@ -56,7 +56,7 @@ dotnet build Jellyfin.Plugin.Template/Jellyfin.Plugin.Template.csproj --configur
 The output is written to:
 
 ```text
-Jellyfin.Plugin.Template/bin/Release/net9.0/
+Jellyfin.Plugin.Template/bin/Release/net10.0/
 ```
 
 The release package includes `Jellyfin.Plugin.VoeDl.dll` and its `AngleSharp.dll` dependency.

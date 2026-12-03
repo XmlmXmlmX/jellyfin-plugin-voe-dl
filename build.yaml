@@ -3,7 +3,7 @@ name: "VOE Downloader"
 guid: "d604b54d-6b83-4e95-a6b8-b2cc4a8b183a"
 version: "1.0.0.0"
 targetAbi: "10.11.0.0"
-framework: "net9.0"
+framework: "net10.0"
 overview: "Download videos from VOE sources into your Jellyfin library."
 description: >
   Add VOE URLs to a download queue and save their videos on the Jellyfin server.
