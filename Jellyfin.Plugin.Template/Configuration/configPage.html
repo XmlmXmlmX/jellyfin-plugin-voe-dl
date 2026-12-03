@@ -184,8 +184,12 @@
                 });
             });
 
+            activateVoeTab('downloads', false);
+
             document.querySelector('#VoeDlPage')
                 .addEventListener('pageshow', function() {
+                    var selectedTab = document.querySelector('[data-voe-tab][aria-selected="true"]');
+                    activateVoeTab(selectedTab ? selectedTab.getAttribute('data-voe-tab') : 'downloads', false);
                     Dashboard.showLoadingMsg();
                     ApiClient.getPluginConfiguration(VoeDlConfig.pluginUniqueId)
                         .then(function (config) {
