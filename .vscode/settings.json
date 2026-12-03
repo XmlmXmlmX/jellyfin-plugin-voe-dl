@@ -16,4 +16,5 @@
     "jellyfinLinuxDataDir": "$HOME/.local/share/jellyfin",
     // The name of the plugin
     "pluginName": "Jellyfin.Plugin.Template",
+    "dotnet.defaultSolution": "Jellyfin.Plugin.VoeDl.slnx",
 }
