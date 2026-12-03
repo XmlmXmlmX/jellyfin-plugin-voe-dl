@@ -18,7 +18,7 @@ PLUGIN = {
     "overview": "Add VOE URLs to a download queue and save their videos on the Jellyfin server.",
     "owner": "XmlmXmlmX",
     "category": "General",
-    "imageUrl": "https://raw.githubusercontent.com/XmlmXmlmX/jellyfin-plugin-voe-dl/main/assets/voe-downloader-gallery.svg",
+    "imageUrl": "https://raw.githubusercontent.com/XmlmXmlmX/jellyfin-plugin-voe-dl/refs/heads/master/assets/voe-downloader-gallery.svg",
     "targetAbi": "10.11.0.0",
 }
 
