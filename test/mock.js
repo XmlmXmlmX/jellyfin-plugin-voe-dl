@@ -171,6 +171,8 @@ var mockRuntime = function() {
     var config = {
         CreateMovieSubfolder: false,
         FfmpegPath: '',
+        TmdbApiAccessToken: '',
+        TmdbLanguage: 'de-DE',
         CustomDownloadPaths: [
             {
                 Id: '7f705c29-4456-4d18-80c2-876a60a96330',

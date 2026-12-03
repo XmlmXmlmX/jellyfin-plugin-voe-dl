@@ -172,7 +172,8 @@ public sealed class DownloadJob : IDisposable
     /// <summary>
     /// Marks the job as completed.
     /// </summary>
-    public void Complete()
+    /// <param name="message">An optional completion message.</param>
+    public void Complete(string? message = null)
     {
         lock (_stateLock)
         {
@@ -183,7 +184,7 @@ public sealed class DownloadJob : IDisposable
 
             Status = "Completed";
             ProgressPercent = 100;
-            Message = "Download completed.";
+            Message = string.IsNullOrWhiteSpace(message) ? "Download completed." : message;
         }
     }
 

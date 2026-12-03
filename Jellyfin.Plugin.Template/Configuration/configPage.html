@@ -60,6 +60,22 @@
                             <input id="CreateMovieSubfolder" name="CreateMovieSubfolder" type="checkbox" is="emby-checkbox" />
                             <span class="checkboxLabel">Create a title subfolder for movie downloads</span>
                         </label>
+                        <div class="fieldDescription">TMDB-matched movies always use a Jellyfin-style title-and-year folder.</div>
+
+                        <h2>TMDB metadata</h2>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="TmdbApiAccessToken">TMDB API Read Access Token (v4)</label>
+                            <input id="TmdbApiAccessToken" name="TmdbApiAccessToken" type="password" is="emby-input" autocomplete="new-password" />
+                            <div class="fieldDescription">Optional. When configured, movie and episode titles are matched before downloading and saved with Jellyfin-compatible names and NFO metadata. Leave blank to keep the saved token.</div>
+                        </div>
+                        <label class="emby-checkbox-label">
+                            <input id="ClearTmdbApiAccessToken" name="ClearTmdbApiAccessToken" type="checkbox" is="emby-checkbox" />
+                            <span class="checkboxLabel">Clear the saved TMDB token and disable metadata lookups</span>
+                        </label>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="TmdbLanguage">TMDB metadata language</label>
+                            <input id="TmdbLanguage" name="TmdbLanguage" type="text" is="emby-input" placeholder="de-DE" />
+                        </div>
 
                         <h2>FFmpeg</h2>
                         <div class="inputContainer">
@@ -493,6 +509,9 @@
                     ApiClient.getPluginConfiguration(VoeDlConfig.pluginUniqueId)
                         .then(function(config) {
                             document.querySelector('#CreateMovieSubfolder').checked = !!config.CreateMovieSubfolder;
+                            document.querySelector('#TmdbApiAccessToken').value = '';
+                            document.querySelector('#ClearTmdbApiAccessToken').checked = false;
+                            document.querySelector('#TmdbLanguage').value = config.TmdbLanguage || 'de-DE';
                             customDownloadPaths = Array.isArray(config.CustomDownloadPaths)
                                 ? config.CustomDownloadPaths.map(function(destination) {
                                     return {
@@ -530,6 +549,13 @@
                     });
                     config.CreateMovieSubfolder = document.querySelector('#CreateMovieSubfolder').checked;
                     config.FfmpegPath = document.querySelector('#FfmpegPath').value.trim();
+                    var tmdbToken = document.querySelector('#TmdbApiAccessToken').value.trim();
+                    if (document.querySelector('#ClearTmdbApiAccessToken').checked) {
+                        config.TmdbApiAccessToken = '';
+                    } else if (tmdbToken) {
+                        config.TmdbApiAccessToken = tmdbToken;
+                    }
+                    config.TmdbLanguage = document.querySelector('#TmdbLanguage').value.trim() || 'de-DE';
                     ApiClient.updatePluginConfiguration(VoeDlConfig.pluginUniqueId, config).then(function (result) {
                         Dashboard.processPluginConfigurationUpdateResult(result);
                     }).catch(function (error) { Dashboard.hideLoadingMsg(); showVoeDlError(error); });

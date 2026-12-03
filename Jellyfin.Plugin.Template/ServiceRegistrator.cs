@@ -1,3 +1,4 @@
+using System;
 using System.Net.Http;
 using Jellyfin.Plugin.VoeDl.Services;
 using MediaBrowser.Controller;
@@ -20,6 +21,12 @@ public sealed class ServiceRegistrator : IPluginServiceRegistrator
             {
                 AllowAutoRedirect = false
             });
+        serviceCollection.AddHttpClient("TmdbMetadata", client =>
+        {
+            client.BaseAddress = new Uri("https://api.themoviedb.org/3/");
+            client.Timeout = TimeSpan.FromSeconds(15);
+        });
+        serviceCollection.AddSingleton<TmdbMetadataService>();
         serviceCollection.AddSingleton<DownloadQueueService>();
         serviceCollection.AddHostedService(provider => provider.GetRequiredService<DownloadQueueService>());
     }

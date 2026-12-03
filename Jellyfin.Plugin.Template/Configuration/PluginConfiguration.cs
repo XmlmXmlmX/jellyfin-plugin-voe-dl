@@ -24,4 +24,14 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Gets or sets an optional FFmpeg path override. When empty, the path configured in Jellyfin is used.
     /// </summary>
     public string FfmpegPath { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the TMDB API v4 read access token.
+    /// </summary>
+    public string TmdbApiAccessToken { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the language used for TMDB metadata.
+    /// </summary>
+    public string TmdbLanguage { get; set; } = "de-DE";
 }

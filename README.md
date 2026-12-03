@@ -38,7 +38,8 @@ Open **Dashboard → Plugins → VOE Downloader** to configure:
 
 - **Jellyfin libraries**: Each configured library folder is automatically available as a download destination. Libraries with multiple folders provide one destination per folder. Manage these folders in Jellyfin's library settings.
 - **Custom destinations**: Add a display name and folder for each additional destination. Saved custom destinations also appear in the Downloads tab's destination list.
-- **Movie title subfolders**: Optionally save downloads targeting a Movies library in a subfolder named after the video title.
+- **Movie title subfolders**: Optionally save unmatched downloads targeting a Movies library in a subfolder named after the video title. TMDB-matched movies always use a Jellyfin-style title-and-year folder.
+- **TMDB metadata**: Optionally add a TMDB API v4 Read Access Token. When configured, the plugin parses VOE release titles, looks up movies and `SxxEyy`/`1x02` episodes before downloading, then uses Jellyfin-style movie folders or series/season folders and writes NFO sidecars. A confident match is required; unmatched titles continue downloading with their original name. Episode and movie NFO files are only created when one does not already exist. The default metadata language is `de-DE`.
 - **FFmpeg path**: Leave blank to use the FFmpeg path Jellyfin has selected for the server. Enter a path to override it manually. FFmpeg is not bundled with the plugin.
 
 The plugin page is split into **Downloads** and **Settings** tabs. Choose a Jellyfin library folder or a saved custom destination when adding a download. Choose directories writable by the Jellyfin service account and save settings before using a newly added custom destination. Downloads start automatically after they are added to the queue.

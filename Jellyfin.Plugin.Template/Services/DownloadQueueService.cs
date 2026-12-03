@@ -36,6 +36,7 @@ public sealed class DownloadQueueService : BackgroundService
 
     private readonly ILibraryManager _libraryManager;
     private readonly VoeSourceResolver _resolver;
+    private readonly TmdbMetadataService _tmdbMetadataService;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IMediaEncoder _mediaEncoder;
     private readonly ILogger<DownloadQueueService> _logger;
@@ -45,18 +46,21 @@ public sealed class DownloadQueueService : BackgroundService
     /// </summary>
     /// <param name="libraryManager">Jellyfin's configured libraries.</param>
     /// <param name="resolver">The VOE source resolver.</param>
+    /// <param name="tmdbMetadataService">The TMDB metadata service.</param>
     /// <param name="httpClientFactory">The HTTP client factory.</param>
     /// <param name="mediaEncoder">Jellyfin's media encoder and configured FFmpeg path.</param>
     /// <param name="logger">The logger.</param>
     public DownloadQueueService(
         ILibraryManager libraryManager,
         VoeSourceResolver resolver,
+        TmdbMetadataService tmdbMetadataService,
         IHttpClientFactory httpClientFactory,
         IMediaEncoder mediaEncoder,
         ILogger<DownloadQueueService> logger)
     {
         _libraryManager = libraryManager;
         _resolver = resolver;
+        _tmdbMetadataService = tmdbMetadataService;
         _httpClientFactory = httpClientFactory;
         _mediaEncoder = mediaEncoder;
         _logger = logger;
@@ -166,8 +170,8 @@ public sealed class DownloadQueueService : BackgroundService
                 return;
             }
 
-            await ProcessJobAsync(job).ConfigureAwait(false);
-            job.Complete();
+            var completionMessage = await ProcessJobAsync(job).ConfigureAwait(false);
+            job.Complete(completionMessage);
         }
         catch (OperationCanceledException) when (job.CancellationToken.IsCancellationRequested)
         {
@@ -184,7 +188,7 @@ public sealed class DownloadQueueService : BackgroundService
         }
     }
 
-    private async Task ProcessJobAsync(DownloadJob job)
+    private async Task<string?> ProcessJobAsync(DownloadJob job)
     {
         job.SetMessage("Resolving VOE source.");
         var source = await _resolver.ResolveAsync(job.Url, job.CancellationToken).ConfigureAwait(false);
@@ -192,13 +196,55 @@ public sealed class DownloadQueueService : BackgroundService
         var downloadDirectory = job.CreateTitleSubfolder
             ? Path.Combine(job.DownloadDirectory, SanitizeFilename(title))
             : job.DownloadDirectory;
+        var fileTitle = SanitizeFilename(title);
+        var seriesDirectory = (string?)null;
+        TmdbMetadata? metadata = null;
+        var configuration = Plugin.Instance?.Configuration;
+        if (!string.IsNullOrWhiteSpace(configuration?.TmdbApiAccessToken))
+        {
+            job.SetMessage("Looking up TMDB metadata.");
+            metadata = await _tmdbMetadataService.LookupAsync(
+                title,
+                configuration.TmdbApiAccessToken,
+                configuration.TmdbLanguage,
+                job.CancellationToken).ConfigureAwait(false);
+            if (metadata is null)
+            {
+                job.SetMessage("No reliable TMDB match; using the VOE title.");
+            }
+            else if (metadata.Kind == TmdbMediaKind.Movie)
+            {
+                fileTitle = SanitizeFilename(FormatTitleWithYear(metadata.Title, metadata.ReleaseDate));
+                downloadDirectory = Path.Combine(job.DownloadDirectory, fileTitle);
+            }
+            else
+            {
+                var showTitle = metadata.ShowTitle ?? metadata.Title;
+                var formattedShowTitle = SanitizeFilename(FormatTitleWithYear(showTitle, metadata.ReleaseDate));
+                seriesDirectory = Path.Combine(job.DownloadDirectory, formattedShowTitle);
+                var seasonNumber = metadata.SeasonNumber ?? 1;
+                var episodeNumber = metadata.EpisodeNumber ?? 1;
+                downloadDirectory = Path.Combine(seriesDirectory, $"Season {seasonNumber:00}");
+                fileTitle = SanitizeFilename(
+                    $"{showTitle} S{seasonNumber:00}E{episodeNumber:00} - {metadata.EpisodeTitle ?? $"Episode {episodeNumber:00}"}");
+            }
+        }
+
         Directory.CreateDirectory(downloadDirectory);
 
         var extension = source.MediaType == "hls" ? ".mkv" : GetExtension(source.MediaUri, source.MediaType);
-        var outputPath = GetUniquePath(downloadDirectory, SanitizeFilename(title), extension);
+        var outputPath = GetUniquePath(downloadDirectory, fileTitle, extension);
         var temporaryPath = Path.Combine(downloadDirectory, "." + Guid.NewGuid().ToString("N") + ".partial" + extension);
         job.SetTitle(Path.GetFileNameWithoutExtension(outputPath));
-        job.SetMessage("Downloading video.");
+        string? completionMessage = null;
+        if (metadata is not null)
+        {
+            job.SetMessage("Downloading video with TMDB metadata.");
+        }
+        else
+        {
+            job.SetMessage("Downloading video.");
+        }
 
         try
         {
@@ -213,6 +259,22 @@ public sealed class DownloadQueueService : BackgroundService
 
             File.Move(temporaryPath, outputPath);
             job.SetFilePath(outputPath);
+            if (metadata is not null)
+            {
+                try
+                {
+                    await _tmdbMetadataService.WriteNfoAsync(
+                        outputPath,
+                        seriesDirectory,
+                        metadata,
+                        CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    _logger.LogWarning(exception, "Could not write TMDB metadata for download {DownloadId}.", job.Id);
+                    completionMessage = "Video downloaded, but TMDB metadata could not be saved.";
+                }
+            }
         }
         finally
         {
@@ -221,6 +283,8 @@ public sealed class DownloadQueueService : BackgroundService
                 File.Delete(temporaryPath);
             }
         }
+
+        return completionMessage;
     }
 
     private (string Name, string Path, bool CreateTitleSubfolder) ResolveDownloadDestination(
@@ -449,6 +513,14 @@ public sealed class DownloadQueueService : BackgroundService
     {
         var extension = Path.GetExtension(mediaUri.AbsolutePath);
         return string.IsNullOrWhiteSpace(extension) ? "." + mediaType : extension.ToLowerInvariant();
+    }
+
+    private static string FormatTitleWithYear(string title, string? date)
+    {
+        return date is { Length: >= 4 }
+            && int.TryParse(date.AsSpan(0, 4), NumberStyles.None, CultureInfo.InvariantCulture, out var year)
+            ? $"{title} ({year.ToString(CultureInfo.InvariantCulture)})"
+            : title;
     }
 
     private static string GetUniquePath(string directory, string title, string extension)
