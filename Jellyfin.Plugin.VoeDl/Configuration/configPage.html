@@ -11,7 +11,7 @@
         #VoeDlPage [hidden] { display: none !important; }
         #VoeDlPage * { box-sizing: border-box; }
         #VoeDlPage h1 { margin: 0; font-size: 28px; }
-        #VoeDlPage h2 { margin: 0 0 12px; font-size: 18px; }
+        #VoeDlPage h2 { margin: 0 0 12px; font-size: 18px; font-weight: 600; }
         #VoeDlPage h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
         #VoeDlPage p { line-height: 1.6; margin: 8px 0; }
         #VoeDlPage .voe-muted, #VoeDlPage .fieldDescription { color: inherit; opacity: 1; font-size: 14px; line-height: 1.6; }
@@ -20,7 +20,12 @@
         #VoeDlPage .emby-tabs-slider { display: flex; gap: 24px; margin-bottom: 28px; border-bottom: 1px solid GrayText; }
         #VoeDlPage .emby-tab-button { min-height: 48px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: inherit; font-size: 14px; cursor: pointer; }
         #VoeDlPage .emby-tab-button-active { border-bottom-color: var(--theme-primary-color, #00a4dc); font-weight: bold; }
-        #VoeDlPage .voe-section { border: 1px solid GrayText; border-radius: 8px; padding: 24px; margin-bottom: 24px; background: color-mix(in srgb, currentColor 3%, transparent); }
+        #VoeDlPage .voe-section { border: 1px solid GrayText; border-radius: 8px; padding: 24px; margin-bottom: 24px; background: color-mix(in srgb, currentColor 7%, transparent); }
+        #VoeDlPage #VoeDlConfigForm, #VoeDlPage #VoeDlDownloadForm {
+            width: 100%;
+            max-width: none;
+            margin-inline: 0;
+        }
         #VoeDlPage .voe-grid { display: grid; grid-template-columns: 1.8fr 1fr; gap: 24px; }
         #VoeDlPage .inputContainer { display: block; min-width: 0; margin: 12px 0; }
         #VoeDlPage .inputContainer > input, #VoeDlPage select { display: block; width: 100%; margin-top: 10px; min-height: 44px; font-size: 14px; }
@@ -29,6 +34,15 @@
         #VoeDlPage .voe-between { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
         #VoeDlPage button, #VoeDlPage summary { min-height: 44px; font-size: 14px; cursor: pointer; }
         #VoeDlPage .voe-button { padding: 10px 16px; border-radius: 5px; }
+        #VoeDlPage button.voe-button:not(.button-submit) {
+            background: transparent;
+            color: inherit;
+            border: 1px solid GrayText;
+        }
+        #VoeDlPage button.voe-button:not(.button-submit):hover:not(:disabled) {
+            background: color-mix(in srgb, currentColor 10%, transparent);
+        }
+        #VoeDlPage details:not([open]) > :not(summary) { display: none !important; }
         #VoeDlPage :focus-visible { outline: 3px solid var(--theme-primary-color, #00a4dc); outline-offset: 3px; }
         #VoeDlPage button:disabled { cursor: not-allowed; }
         #VoeDlPage summary { padding: 12px 0; }
