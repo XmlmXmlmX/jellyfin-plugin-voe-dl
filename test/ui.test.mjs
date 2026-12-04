@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 
-const html = readFileSync(new URL('../Jellyfin.Plugin.Template/Configuration/configPage.html', import.meta.url), 'utf8');
-const js = readFileSync(new URL('../Jellyfin.Plugin.Template/Configuration/configPage.js', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../Jellyfin.Plugin.VoeDl/Configuration/configPage.html', import.meta.url), 'utf8');
+const js = readFileSync(new URL('../Jellyfin.Plugin.VoeDl/Configuration/configPage.js', import.meta.url), 'utf8');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 async function setup() {
     const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'http://localhost/web/' });
