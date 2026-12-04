@@ -658,10 +658,13 @@ public sealed class TmdbMetadataService
 
     private static int? ParseYear(string? date)
     {
-        return date is { Length: >= 4 }
-            && int.TryParse(date.AsSpan(0, 4), NumberStyles.None, CultureInfo.InvariantCulture, out var year)
-            ? year
-            : null;
+        if (date is not { Length: >= 4 }
+            || !int.TryParse(date.AsSpan(0, 4), NumberStyles.None, CultureInfo.InvariantCulture, out var year))
+        {
+            return null;
+        }
+
+        return year;
     }
 
     private static int? ParseInt(string value)

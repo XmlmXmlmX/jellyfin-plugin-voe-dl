@@ -517,10 +517,13 @@ public sealed class DownloadQueueService : BackgroundService
 
     private static string FormatTitleWithYear(string title, string? date)
     {
-        return date is { Length: >= 4 }
-            && int.TryParse(date.AsSpan(0, 4), NumberStyles.None, CultureInfo.InvariantCulture, out var year)
-            ? $"{title} ({year.ToString(CultureInfo.InvariantCulture)})"
-            : title;
+        if (date is not { Length: >= 4 }
+            || !int.TryParse(date.AsSpan(0, 4), NumberStyles.None, CultureInfo.InvariantCulture, out var year))
+        {
+            return title;
+        }
+
+        return $"{title} ({year.ToString(CultureInfo.InvariantCulture)})";
     }
 
     private static string GetUniquePath(string directory, string title, string extension)
