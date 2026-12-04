@@ -1,7 +1,7 @@
 'use strict';
 
 var frame = document.querySelector('#preview');
-var pageUrl = '../Jellyfin.Plugin.Template/Configuration/configPage.html';
+var pageUrl = '../Jellyfin.Plugin.VoeDl/Configuration/configPage.html';
 var themeStylesheets = [
     'https://media.sebastianhoesl.online/web/themes/dark/theme.css',
     'https://cdn.jsdelivr.net/gh/nemesbak/jellyfin-nebula@main/nebula.css'
@@ -407,7 +407,7 @@ fetch(pageUrl)
             }).join(''),
             '<script>(', mockRuntime.toString(), ')();</script>'
         ].join('');
-        var controllerUrl = new URL('../Jellyfin.Plugin.Template/Configuration/configPage.js', location.href).href;
+        var controllerUrl = new URL('../Jellyfin.Plugin.VoeDl/Configuration/configPage.js', location.href).href;
         var controller = '<script type="module">import Controller from ' + JSON.stringify(controllerUrl)
             + '; const page = document.querySelector("#VoeDlPage"); new Controller(page); page.dispatchEvent(new Event("viewshow"));</script>';
         var html = pluginHtml.replace('</head>', injected + '</head>').replace('</body>', controller + '</body>');
